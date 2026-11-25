@@ -1,9 +1,10 @@
 import type {DLDevice, Instance, Tensor, VirtualMachine} from '../runtime/tvm-types.js';
 import {loadPinnedGemma4V2Bindings} from './gemma4-v2-bindings.mjs';
 import {withGemma4V2Cleanup} from './gemma4-v2-cleanup.mjs';
+import {gemma4V2E2B, gemma4V2GraphFamilies, gemma4V2LayerPlan, type Gemma4V2Profile} from './gemma4-v2-profile.mjs';
 import type {Gemma4V2RunnerInput, Gemma4V2OwnedRunner} from './gemma4-v2-session.mjs';
 import type {openPinnedGemma4V2Source} from './gemma4-v2-source.mjs';
-import {runSplitAdapter, transposedSplitGraphs} from './gemma4-v2-split-adapter.mjs';
+import {queryTiledSplitGraphs, runSplitAdapter} from './gemma4-v2-split-adapter.mjs';
 
 const LAYER_EMBEDDING_BUDGET = 32 * 1024 * 1024;
 
@@ -12,7 +13,7 @@ type ScopedRuntime = Instance & {detachFromCurrentScope<T extends DisposableTens
 type Source = Awaited<ReturnType<typeof openPinnedGemma4V2Source>>;
 type Tuple = {size(): number; get(index: number): DisposableTensor};
 export type Gemma4V2SplitExecution = Readonly<{
-  graphs: ReturnType<typeof transposedSplitGraphs>;
+  graphs: ReturnType<typeof queryTiledSplitGraphs>;
   chunkTokens: number;
 }>;
 
@@ -24,6 +25,8 @@ export interface Gemma4V2RunnerDependencies {
   readonly readout: Uint8Array;
   /** The pinned graph returns normalized BF16 features and exports a host readout kernel. */
   readonly hostReadout?: boolean;
+  /** Bind a development graph to its separately verified model contract. */
+  readonly bindings?: Bindings;
   readonly localFrequency: Float32Array;
   readonly globalFrequency: Float32Array;
   /** Internal only: enabled exclusively with a matching verified split graph. */
@@ -45,14 +48,27 @@ function words(bytes: Uint8Array): Uint32Array {
   return new Uint32Array(bytes.slice().buffer);
 }
 
-async function assertSplitGraphFunctions(deps: Gemma4V2RunnerDependencies, split: Gemma4V2SplitExecution) {
+async function assertSplitGraphFunctions(
+  deps: Gemma4V2RunnerDependencies,
+  split: Gemma4V2SplitExecution,
+  profile: Gemma4V2Profile
+) {
   deps.runtime.beginScope();
   await withGemma4V2Cleanup(
     async () => {
-      for (const family of [0, 4, 15, 19] as const) {
+      for (const family of gemma4V2GraphFamilies(profile)) {
         const graph = split.graphs[family];
         if (!graph) throw new Error('Missing Gemma 4 split graph configuration.');
-        for (const name of [graph.attention, graph.unpack, graph.tail, graph.slice, graph.concat]) {
+        const query = graph.query;
+        if (profile !== gemma4V2E2B && !query) throw new Error('The development Gemma 4 graph requires query tiling.');
+        const names = [graph.unpack, graph.tail, graph.slice, graph.concat];
+        if (query) {
+          names.push(query.weights, query.chunk, query.rope);
+          if (!gemma4V2LayerPlan(profile, family).shared) names.push(query.kv ?? '');
+        } else {
+          names.push(graph.attention ?? '');
+        }
+        for (const name of names) {
           if (typeof name !== 'string' || !name || typeof deps.vm.getFunction(name) !== 'function')
             throw new Error('The Gemma 4 graph does not contain the required split functions.');
         }
@@ -124,17 +140,22 @@ interface DecoderInputs {
   readonly tensor: TensorFactory;
 }
 
-function retainOutput(runtime: ScopedRuntime, state: DecoderState, index: number, result: Tuple | DisposableTensor) {
-  if (index >= 15) return result as DisposableTensor;
+function retainOutput(
+  runtime: ScopedRuntime,
+  state: DecoderState,
+  layer: ReturnType<typeof gemma4V2LayerPlan>,
+  result: Tuple | DisposableTensor
+) {
+  if (layer.shared) return result as DisposableTensor;
   const tuple = result as Tuple;
   if (tuple.size() !== 3) throw new Error('Unexpected Gemma 4 decoder output.');
   const next = tuple.get(0);
-  if (index === 13 || index === 14) {
+  if (layer.retainKeyValues) {
     const key = runtime.detachFromCurrentScope(tuple.get(1));
     state.saved.push(key);
     const value = runtime.detachFromCurrentScope(tuple.get(2));
     state.saved.push(value);
-    if (index === 13) {
+    if (!layer.full) {
       state.localKey = key;
       state.localValue = value;
     } else {
@@ -156,13 +177,14 @@ async function runSplitLayer(
 ): Promise<DisposableTensor> {
   const {runtime, device, vm, splitExecution} = context.deps;
   if (!splitExecution) throw new Error('Split graph execution is unavailable.');
-  const global = index % 5 === 4;
+  const profile = context.bindings.profile;
+  const {full: global, shared, retainKeyValues} = gemma4V2LayerPlan(profile, index);
   const key = global ? state.fullKey : state.localKey;
   const value = global ? state.fullValue : state.localValue;
-  if (index >= 15 && (!key || !value)) throw new Error('Missing Gemma 4 shared KV.');
+  if (shared && (!key || !value)) throw new Error('Missing Gemma 4 shared KV.');
   const tokens = context.ids.shape[0]!;
   const result = await runSplitAdapter(
-    {runtime, device, vm, graphs: splitExecution.graphs, ...(signal === undefined ? {} : {signal})},
+    {runtime, device, vm, graphs: splitExecution.graphs, profile, ...(signal === undefined ? {} : {signal})},
     {
       index,
       hidden: state.hidden ?? context.initial,
@@ -174,11 +196,11 @@ async function runSplitLayer(
       valid: context.valid,
       scale,
       weights,
-      ...(index >= 15 ? {sharedCache: [key!, value!] as const} : {}),
+      ...(shared ? {sharedCache: [key!, value!] as const} : {}),
       plan: {tokens, chunkTokens: Math.min(tokens, splitExecution.chunkTokens)}
     }
   );
-  if (index === 13 || index === 14) {
+  if (retainKeyValues) {
     if (!result.key || !result.value) {
       result.hidden.dispose();
       result.key?.dispose();
@@ -213,14 +235,15 @@ async function runDecoderLayer(
   return withGemma4V2Cleanup(
     async () => {
       const layer = bindings.layer(index);
+      const projectionBytes = 256 * bindings.profile.hiddenWidth * 2;
       const projection = tensor(
-        [196608],
+        [projectionBytes / 4],
         'uint32',
         words(
           await source.readTensorRange(
             'model.language_model.per_layer_model_projection.weight',
-            index * 256 * 1536 * 2,
-            256 * 1536 * 2,
+            index * projectionBytes,
+            projectionBytes,
             signal
           )
         )
@@ -247,7 +270,8 @@ async function runDecoderLayer(
         const bytes = await source.readTensor(parameter.name, signal);
         weights.push({name: parameter.name, value: tensor([parameter.packedWords], 'uint32', words(bytes))});
       }
-      const global = index % 5 === 4;
+      const plan = gemma4V2LayerPlan(bindings.profile, index);
+      const global = plan.full;
       const args: unknown[] = [
         state.hidden ?? context.initial,
         perLayer,
@@ -257,7 +281,7 @@ async function runDecoderLayer(
         context.valid,
         scale
       ];
-      if (index >= 15) args.push(global ? state.fullKey : state.localKey, global ? state.fullValue : state.localValue);
+      if (plan.shared) args.push(global ? state.fullKey : state.localKey, global ? state.fullValue : state.localValue);
       args.push(...weights.map((weight) => weight.value));
       signal?.throwIfAborted();
       const next = context.deps.splitExecution
@@ -265,7 +289,7 @@ async function runDecoderLayer(
         : retainOutput(
             runtime,
             state,
-            index,
+            plan,
             vm.getFunction(`layer${layer.family}_packed_main`)(...args) as Tuple | DisposableTensor
           );
       const previous = state.hidden;
@@ -308,14 +332,17 @@ async function readoutLogits(
   tensor: TensorFactory,
   hidden: Tensor,
   finalNorm: Tensor,
+  hiddenWidth: number,
   signal?: AbortSignal | null
 ) {
   const {runtime, device, vm} = deps;
   const readout = vm.getFunction('readout_packed_main');
   const packed = words(deps.readout);
-  const width = deps.hostReadout ? 1536 : 255;
+  const width = deps.hostReadout ? hiddenWidth : 255;
   const result = (
-    deps.hostReadout ? readout(hidden, finalNorm) : readout(hidden, finalNorm, tensor([195840], 'uint32', packed))
+    deps.hostReadout
+      ? readout(hidden, finalNorm)
+      : readout(hidden, finalNorm, tensor([packed.length], 'uint32', packed))
   ) as Tensor;
   if (result.dtype !== 'float32' || result.shape.length !== 2 || result.shape[0] !== 1 || result.shape[1] !== width)
     throw new Error('Unexpected Gemma 4 readout shape or dtype.');
@@ -325,7 +352,7 @@ async function readoutLogits(
   signal?.throwIfAborted();
   if (!deps.hostReadout) return (host.toArray() as Float32Array).slice();
 
-  const weights = runtime.empty([195840], 'uint32', cpu).copyFrom(packed);
+  const weights = runtime.empty([packed.length], 'uint32', cpu).copyFrom(packed);
   const logits = runtime.empty([1, 255], 'float32', cpu);
   runtime.systemLib().getFunction('readout_accumulate')(host, weights, logits);
   return (logits.toArray() as Float32Array).slice();
@@ -347,7 +374,8 @@ async function runInference(
       const tensor: TensorFactory = (shape, dtype, data) => runtime.empty(shape, dtype, device).copyFrom(data);
       const ids = tensor([length], 'int32', compact);
       const wordRows = await source.readEmbeddingRows(unique, undefined, signal);
-      const word = tensor([unique.length, 768], 'uint32', wordRows);
+      const hiddenWords = bindings.profile.hiddenWidth / 2;
+      const word = tensor([unique.length, hiddenWords], 'uint32', wordRows);
       const wordHidden = vm.getFunction('word_packed_main')(word, ids) as Tensor;
       const initial = await deps.insertImages(wordHidden, input, signal);
       signal?.throwIfAborted();
@@ -386,15 +414,16 @@ async function runInference(
         fullSin,
         tensor
       };
-      for (let index = 0; index < 35; index++) await runDecoderLayer(context, state, index, signal);
+      for (let index = 0; index < bindings.profile.layers; index++)
+        await runDecoderLayer(context, state, index, signal);
       signal?.throwIfAborted();
       const finalNorm = tensor(
-        [768],
+        [hiddenWords],
         'uint32',
         words(await source.readTensor('model.language_model.norm.weight', signal))
       );
       if (!state.hidden) throw new Error('The Gemma 4 decoder returned no hidden state.');
-      return readoutLogits(deps, tensor, state.hidden, finalNorm, signal);
+      return readoutLogits(deps, tensor, state.hidden, finalNorm, bindings.profile.hiddenWidth, signal);
     },
     () => cleanupInference(runtime, state)
   );
@@ -402,17 +431,24 @@ async function runInference(
 
 /** Run all decoder layers in one TVM runtime. The caller owns and disposes the source. */
 export async function createGemma4V2Runner(deps: Gemma4V2RunnerDependencies): Promise<Gemma4V2OwnedRunner> {
-  const bindings = await loadPinnedGemma4V2Bindings();
+  const bindings = deps.bindings ?? (await loadPinnedGemma4V2Bindings());
+  const profile = bindings.profile;
+  if (profile !== gemma4V2E2B && deps.source.profile !== profile)
+    throw new Error('Gemma 4 source and graph profiles differ.');
+  if (profile !== gemma4V2E2B && deps.source.inventorySha256 !== bindings.sourceInventorySha256)
+    throw new Error('Gemma 4 source and graph inventory pins differ.');
+  if (profile !== gemma4V2E2B && !deps.splitExecution)
+    throw new Error('The development Gemma 4 graph requires query tiling.');
   if (
     deps.localFrequency.length !== 128 ||
     deps.globalFrequency.length !== 256 ||
-    deps.readout.byteLength !== 255 * 1536 * 2
+    deps.readout.byteLength !== 255 * profile.hiddenWidth * 2
   )
     throw new Error('Invalid Gemma 4 graph constants.');
   if (deps.splitExecution) {
     if (!Number.isSafeInteger(deps.splitExecution.chunkTokens) || deps.splitExecution.chunkTokens < 1)
       throw new Error('Invalid Gemma 4 chunk size.');
-    await assertSplitGraphFunctions(deps, deps.splitExecution);
+    await assertSplitGraphFunctions(deps, deps.splitExecution, profile);
   }
   let closed = false;
   let busy = false;

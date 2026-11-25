@@ -23,6 +23,7 @@ export interface Gemma4V2RunnerFactoryOptions {
   readonly assets: Gemma4V2GraphAssets;
   /** Internal: supplied only when assets.wasm contains the matching verified graphs. */
   readonly splitExecution?: Gemma4V2SplitExecution;
+  readonly bindings?: Parameters<typeof createGemma4V2Runner>[0]['bindings'];
   readonly createImageInserter: (
     input: Readonly<{
       runtime: Instance;
@@ -115,6 +116,7 @@ export function createGemma4V2RunnerFactory(options: Gemma4V2RunnerFactoryOption
         localFrequency: new Float32Array(local),
         globalFrequency: new Float32Array(global),
         ...(options.splitExecution ? {splitExecution: options.splitExecution} : {}),
+        ...(options.bindings ? {bindings: options.bindings} : {}),
         insertImages,
         dispose() {
           lifecycle.close();
@@ -125,7 +127,7 @@ export function createGemma4V2RunnerFactory(options: Gemma4V2RunnerFactoryOption
       assertDeviceActive();
       const graphs = options.splitExecution?.graphs;
       const queryTiled = graphs !== undefined && Object.values(graphs).every((graph) => graph.query !== undefined);
-      return guardGemma4V2Runner(device, lifecycle, runner, queryTiled);
+      return guardGemma4V2Runner(device, lifecycle, runner, queryTiled, options.bindings?.profile);
     } catch (error) {
       lifecycle.close();
       try {

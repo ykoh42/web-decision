@@ -4,15 +4,14 @@ import {WebDecisionError} from '../kev.js';
 import {parseSafetensorsHeader} from '../kanana/safetensors.mjs';
 import {readVerifiedRange} from './range-reader.mjs';
 import {RangeCacheTransaction, type RangeCacheSpec} from './range-cache.mjs';
+import {gemma4V2E2B, type Gemma4V2Profile} from './gemma4-v2-profile.mjs';
 
-export const GEMMA4_V2_REPOSITORY = 'StrandsAgents/strands-decider-E2B-gemma4-v2-2611';
-export const GEMMA4_V2_REVISION = 'a5f32ea1bffe2e91c25c0c641d444e8115e28212';
+export const GEMMA4_V2_REPOSITORY = gemma4V2E2B.repository;
+export const GEMMA4_V2_REVISION = gemma4V2E2B.revision;
 const INVENTORY_SHA256 = 'c4c1f9ca91d272d88f2559dd186fa0d37e878fa70d378c44a20de978179366aa';
 const WORD = 'model.language_model.embed_tokens.weight';
 const PER_LAYER = 'model.language_model.embed_tokens_per_layer.weight';
-const LAYERS = 35;
 const PER_LAYER_WIDTH = 256;
-const PLE_ROW_BYTES = LAYERS * PER_LAYER_WIDTH * Uint16Array.BYTES_PER_ELEMENT;
 const MAX_RANGE = 8 * 1024 * 1024;
 
 type Range = readonly [offset: number, length: number, sha256: string];
@@ -35,11 +34,11 @@ export type Gemma4V2SourceOptions = Readonly<{
 }>;
 const invalid = (message: string) => new WebDecisionError('INVALID_ASSET', message);
 
-function validateInventory(inventory: Inventory): void {
+function validateInventory(inventory: Inventory, profile: Gemma4V2Profile): void {
   if (
     inventory.format !== 'web-decision-strands-gemma4-v2-source-v1' ||
-    inventory.repository !== GEMMA4_V2_REPOSITORY ||
-    inventory.revision !== GEMMA4_V2_REVISION ||
+    inventory.repository !== profile.repository ||
+    inventory.revision !== profile.revision ||
     inventory.file !== 'model.safetensors' ||
     !Number.isSafeInteger(inventory.bytes) ||
     inventory.bytes < 8 ||
@@ -155,12 +154,13 @@ function copyLayerEmbeddingRows(
   packed: Uint32Array,
   layerWords: number,
   bytes: Uint8Array,
-  rows: readonly EmbeddingRow[]
+  rows: readonly EmbeddingRow[],
+  layers: number
 ): void {
   const words = PER_LAYER_WIDTH / 2;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (const {output, offset} of rows) {
-    for (let layer = 0; layer < LAYERS; layer++) {
+    for (let layer = 0; layer < layers; layer++) {
       const from = offset + layer * PER_LAYER_WIDTH * Uint16Array.BYTES_PER_ELEMENT;
       const to = layer * layerWords + output * words;
       for (let word = 0; word < words; word++) packed[to + word] = view.getUint32(from + word * 4, true);
@@ -196,14 +196,17 @@ export async function openGemma4V2SourceFromInventory(
   value: Inventory,
   expectedHash: string,
   base: URL,
-  options: Gemma4V2SourceOptions = {}
+  options: Gemma4V2SourceOptions = {},
+  profile: Gemma4V2Profile = gemma4V2E2B
 ) {
   options.signal?.throwIfAborted();
   const encoded = new TextEncoder().encode(JSON.stringify(value) + '\n');
   if ((await sha256(encoded)) !== expectedHash) throw invalid('Gemma 4 v2 source inventory digest differs.');
   options.signal?.throwIfAborted();
   const inventory = JSON.parse(new TextDecoder().decode(encoded)) as Inventory;
-  validateInventory(inventory);
+  validateInventory(inventory, profile);
+  const {layers, hiddenWidth} = profile;
+  const pleRowBytes = layers * PER_LAYER_WIDTH * Uint16Array.BYTES_PER_ELEMENT;
   if (
     !(base instanceof URL) ||
     (options.offline !== undefined && typeof options.offline !== 'boolean') ||
@@ -317,8 +320,8 @@ export async function openGemma4V2SourceFromInventory(
       tensor.dtype !== 'BF16' ||
       tensor.shape.length !== 2 ||
       tensor.shape[0] !== 262144 ||
-      tensor.shape[1] !== (layer === undefined ? 1536 : LAYERS * PER_LAYER_WIDTH) ||
-      (layer !== undefined && (!Number.isInteger(layer) || layer < 0 || layer >= LAYERS))
+      tensor.shape[1] !== (layer === undefined ? hiddenWidth : layers * PER_LAYER_WIDTH) ||
+      (layer !== undefined && (!Number.isInteger(layer) || layer < 0 || layer >= layers))
     )
       throw invalid('Invalid Gemma 4 v2 embedding metadata.');
     return tensor;
@@ -331,7 +334,7 @@ export async function openGemma4V2SourceFromInventory(
   ): Promise<Uint32Array> {
     await ensureHeader(signal);
     const tensor = embeddingTensor(layer);
-    const width = layer === undefined ? 1536 : PER_LAYER_WIDTH;
+    const width = layer === undefined ? hiddenWidth : PER_LAYER_WIDTH;
     const groups = embeddingGroups(inventory, tensor, ids, width, layer);
     const words = width / 2;
     const output = new Uint32Array(ids.length * words);
@@ -353,22 +356,22 @@ export async function openGemma4V2SourceFromInventory(
     assertOpen();
     initialSignal?.throwIfAborted();
     signal?.throwIfAborted();
-    if (ids.length * PLE_ROW_BYTES > memoryBudget) return undefined;
+    if (ids.length * pleRowBytes > memoryBudget) return undefined;
     const selectedIds = Array.from(ids);
     await ensureHeader(signal);
     const groups = embeddingGroups(inventory, embeddingTensor(0), selectedIds, PER_LAYER_WIDTH);
     // The pinned inventory aligns ranges to complete rows. Other layouts can use the per-layer reader.
     for (const [index, rows] of groups) {
-      if (rows.some(({offset}) => offset + PLE_ROW_BYTES > inventory.chunks[index]![1])) return undefined;
+      if (rows.some(({offset}) => offset + pleRowBytes > inventory.chunks[index]![1])) return undefined;
     }
     const layerWords = selectedIds.length * (PER_LAYER_WIDTH / 2);
-    const packed = new Uint32Array(LAYERS * layerWords);
+    const packed = new Uint32Array(layers * layerWords);
     for (const [index, rows] of groups) {
       const bytes = await readChunk(index, signal);
-      copyLayerEmbeddingRows(packed, layerWords, bytes, rows);
+      copyLayerEmbeddingRows(packed, layerWords, bytes, rows, layers);
     }
     signal?.throwIfAborted();
-    return Array.from({length: LAYERS}, (_, layer) => packed.subarray(layer * layerWords, (layer + 1) * layerWords));
+    return Array.from({length: layers}, (_, layer) => packed.subarray(layer * layerWords, (layer + 1) * layerWords));
   }
 
   async function withOfflineTransaction<T>(
@@ -443,6 +446,8 @@ export async function openGemma4V2SourceFromInventory(
     resident.clear();
   }
   return Object.freeze({
+    profile,
+    inventorySha256: expectedHash,
     readTensor,
     readTensorRange,
     readEmbeddingRows,
@@ -459,11 +464,21 @@ export async function openGemma4V2SourceFromInventory(
   });
 }
 
-export function openPinnedGemma4V2Source(options?: Gemma4V2SourceOptions) {
+export function openGemma4V2ProfileSource(
+  inventory: Inventory,
+  expectedHash: string,
+  profile: Gemma4V2Profile,
+  options?: Gemma4V2SourceOptions
+) {
   return openGemma4V2SourceFromInventory(
-    pinnedInventory as unknown as Inventory,
-    INVENTORY_SHA256,
-    new URL(`https://huggingface.co/${GEMMA4_V2_REPOSITORY}/resolve/${GEMMA4_V2_REVISION}/`),
-    options
+    inventory,
+    expectedHash,
+    new URL(`https://huggingface.co/${profile.repository}/resolve/${profile.revision}/`),
+    options,
+    profile
   );
+}
+
+export function openPinnedGemma4V2Source(options?: Gemma4V2SourceOptions) {
+  return openGemma4V2ProfileSource(pinnedInventory as unknown as Inventory, INVENTORY_SHA256, gemma4V2E2B, options);
 }
