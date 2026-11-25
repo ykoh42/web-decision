@@ -1,11 +1,12 @@
-import {readVerifiedAsset, type AssetCache, type AssetFileMetadata} from '../assets.js';
+import type {AssetCache} from '../assets.js';
 import {waitForAbort} from '../abort.js';
 import type {ModelProgress} from '../curated/types.js';
 import {WebDecisionError} from '../kev.js';
 import {createOfflinePreparation} from '../mapika2b/offline-preparation.mjs';
 import {gemma4V2E2B, gemma4V2E4B, type Gemma4V2Profile} from './gemma4-v2-profile.mjs';
+import {readGemma4V2Artifact, type Gemma4V2Artifact} from './gemma4-v2-artifact.mjs';
 
-type Asset = Readonly<{base: URL; name: string; metadata: AssetFileMetadata}>;
+type Asset = Gemma4V2Artifact;
 export type Gemma4V2OfflineAssets = Readonly<{
   tokenizer: Asset;
   tokenizerConfig: Asset;
@@ -117,7 +118,7 @@ export function createGemma4V2OfflinePreparation(
     )
   )
     throw new WebDecisionError('INVALID_ASSET', 'Gemma 4 v2 offline asset metadata is invalid.');
-  const pinned = files.map(({base, name, metadata}) => ({base: new URL(base.href), name, metadata: {...metadata}}));
+  const pinned = files.map((asset) => ({...asset, base: new URL(asset.base.href), metadata: {...asset.metadata}}));
   let disposed = false;
   const closed = new AbortController();
   const assertOpen = () => {
@@ -127,7 +128,7 @@ export function createGemma4V2OfflinePreparation(
   async function readStaticAssets(offline: boolean, signal?: AbortSignal | null): Promise<void> {
     for (const asset of pinned) {
       let cached = false;
-      await readVerifiedAsset(asset.base, {files: {[asset.name]: asset.metadata}}, asset.name, {
+      await readGemma4V2Artifact(asset, {
         cache,
         offline,
         signal,

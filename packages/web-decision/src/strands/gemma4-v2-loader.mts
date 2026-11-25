@@ -8,6 +8,7 @@ import {createGemma4V2ImagePreparer} from './gemma4-v2-image.mjs';
 import {createGemma4V2OfflinePreparation, pinnedGemma4V2OfflineAssets} from './gemma4-v2-offline.mjs';
 import {createGemma4V2Session, type Gemma4V2OwnedRunner, type Gemma4V2PreparedImage} from './gemma4-v2-session.mjs';
 import {createGemma4V2ScoringKernel, gemma4V2ScoringPin} from './gemma4-v2-scoring.mjs';
+import {readGemma4V2Artifact} from './gemma4-v2-artifact.mjs';
 
 export const GEMMA4_V2_MODEL = 'strands-decider-e2b-gemma4-v2-2611';
 
@@ -131,11 +132,11 @@ async function readScoringKernel(
   const pin = gemma4V2ScoringPin(e4b);
   if (asset.metadata?.bytes !== pin.bytes || asset.metadata?.sha256 !== pin.sha256)
     throw invalid('Gemma 4 v2 scoring asset pin differs.');
-  const bytes = await read(asset.base, {files: {[asset.name]: asset.metadata}}, asset.name, {
-    cache: options.cache,
-    offline: options.offline ?? false,
-    signal: options.signal
-  });
+  const bytes = await readGemma4V2Artifact(
+    asset,
+    {cache: options.cache, offline: options.offline ?? false, signal: options.signal},
+    read
+  );
   return createGemma4V2ScoringKernel(bytes, e4b);
 }
 

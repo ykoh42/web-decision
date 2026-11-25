@@ -1,4 +1,4 @@
-import {readVerifiedAsset, type AssetCache, type AssetFileMetadata} from '../assets.js';
+import type {AssetCache} from '../assets.js';
 import {WebDecisionError} from '../kev.js';
 import {createPolyfillWASI, instantiate} from '../runtime/tvm.generated.mjs';
 import type {DLDevice, Instance, Tensor, VirtualMachine} from '../runtime/tvm-types.js';
@@ -11,8 +11,9 @@ import {
 } from './gemma4-v2-gpu-errors.mjs';
 import type {Gemma4V2RunnerFactory} from './gemma4-v2-loader.mjs';
 import type {Gemma4V2RunnerInput} from './gemma4-v2-session.mjs';
+import {readGemma4V2Artifact, type Gemma4V2Artifact} from './gemma4-v2-artifact.mjs';
 
-export type Gemma4V2GraphAsset = Readonly<{base: URL; name: string; metadata: AssetFileMetadata}>;
+export type Gemma4V2GraphAsset = Gemma4V2Artifact;
 export interface Gemma4V2GraphAssets {
   readonly wasm: Gemma4V2GraphAsset;
   readonly localFrequency: Gemma4V2GraphAsset;
@@ -46,7 +47,7 @@ async function read(
   offline: boolean,
   signal?: AbortSignal | null
 ) {
-  return readVerifiedAsset(asset.base, {files: {[asset.name]: asset.metadata}}, asset.name, {cache, offline, signal});
+  return readGemma4V2Artifact(asset, {cache, offline, signal});
 }
 
 /** Connect verified graph artifacts and the pinned checkpoint to the concrete TVM runner. */

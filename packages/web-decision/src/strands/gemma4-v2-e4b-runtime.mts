@@ -1,4 +1,4 @@
-import {parseJson, readVerifiedAsset, type AssetFileManifest, type AssetFileMetadata} from '../assets.js';
+import {parseJson, type AssetFileManifest, type AssetFileMetadata} from '../assets.js';
 import {WebDecisionError} from '../kev.js';
 import {loadGemma4V2BindingsFromManifests} from './gemma4-v2-bindings.mjs';
 import {createGemma4V2ImageInserter} from './gemma4-v2-image-runner.mjs';
@@ -12,6 +12,7 @@ import {createGemma4V2RunnerFactory} from './gemma4-v2-runner-factory.mjs';
 import {openGemma4V2ProfileSource} from './gemma4-v2-source.mjs';
 import {queryTiledSplitGraphs} from './gemma4-v2-split-adapter.mjs';
 import {loadGemma4V2VisionBindingsFromManifests, loadGemma4V2VisionWeights} from './gemma4-v2-vision-bindings.mjs';
+import {gemma4V2ArtifactUrl, readGemma4V2Artifact} from './gemma4-v2-artifact.mjs';
 
 export const GEMMA4_V2_E4B_MODEL = 'strands-decider-e4b-gemma4-v2-2611';
 export const GEMMA4_V2_E4B_MANIFEST = Object.freeze({
@@ -26,6 +27,7 @@ type Inventory = Parameters<typeof openGemma4V2ProfileSource>[0];
 export type Gemma4V2E4BPackage = Readonly<{
   base: URL;
   manifest: AssetFileMetadata;
+  urls?: Readonly<Record<string, string>>;
 }>;
 
 type LoadSeams = Pick<Parameters<typeof loadGemma4V2ProfileModel>[1], 'createRunner' | 'imagePreparer' | 'openSource'>;
@@ -74,9 +76,14 @@ export async function openGemma4V2E4BPackage(
   const base = packageAssets.base;
   const readOptions = {cache: options.cache, offline: options.offline, signal: options.signal};
   const {name} = GEMMA4_V2_E4B_MANIFEST;
-  const raw = await readVerifiedAsset(base, {files: {[name]: packageAssets.manifest}}, name, readOptions);
+  const namedAsset = (name: string, metadata: AssetFileMetadata) => {
+    const url = packageAssets.urls?.[name];
+    return url === undefined ? {base, name, metadata} : gemma4V2ArtifactUrl(new URL(url, base), name, metadata, base);
+  };
+  const manifestAsset = namedAsset(name, packageAssets.manifest);
+  const raw = await readGemma4V2Artifact(manifestAsset, readOptions);
   const manifest = verifyGemma4V2E4BManifest(parseJson(raw, name));
-  const asset = (filename: string) => ({base, name: filename, metadata: requiredFile(manifest, filename)});
+  const asset = (filename: string) => namedAsset(filename, requiredFile(manifest, filename));
   const sourcePin = asset('source-inventory.json').metadata.sha256;
   const decoderPin = asset('decoder-bindings.json').metadata.sha256;
   const visionPin = asset('vision-bindings.json').metadata.sha256;
@@ -88,7 +95,7 @@ export async function openGemma4V2E4BPackage(
     hostReadout: true as const
   };
   const loadJson = async <T,>(filename: string) =>
-    parseJson(await readVerifiedAsset(base, manifest, filename, readOptions), filename) as T;
+    parseJson(await readGemma4V2Artifact(asset(filename), readOptions), filename) as T;
   const inventory = await loadJson<Inventory>('source-inventory.json');
   if (
     inventory?.sha256 !== CHECKPOINT_SHA256 ||
@@ -119,7 +126,7 @@ export async function openGemma4V2E4BPackage(
     assets.wasm,
     assets.localFrequency,
     assets.globalFrequency,
-    {base, name, metadata: packageAssets.manifest},
+    manifestAsset,
     asset('source-inventory.json'),
     asset('decoder-bindings.json'),
     asset('vision-bindings.json')
