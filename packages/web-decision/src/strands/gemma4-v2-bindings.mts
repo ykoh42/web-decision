@@ -2,7 +2,7 @@ import bindingInventory from '../../assets/strands-gemma4-v2/decoder-bindings.js
 import sourceInventory from '../../assets/strands-gemma4-v2/source-inventory.json' with {type: 'json'};
 import {sha256} from '../assets.js';
 import {WebDecisionError} from '../kev.js';
-import {GEMMA4_V2_REPOSITORY, GEMMA4_V2_REVISION} from './gemma4-v2-source.mjs';
+import {gemma4V2E2B, gemma4V2GraphFamilies, gemma4V2LayerPlan, type Gemma4V2Profile} from './gemma4-v2-profile.mjs';
 
 const BINDING_SHA256 = 'd559f57f95338b9b90429b61baf367f5e8a18b186013ec377c6e9aeb253d951c';
 type Parameter = Readonly<{name: string; shape: readonly number[]; dtype: string; bytes: number; packedWords: number}>;
@@ -19,8 +19,40 @@ type Source = Readonly<{tensors: Readonly<Record<string, {shape: readonly number
 const invalid = (message: string) => new WebDecisionError('INVALID_ASSET', message);
 const digest = (value: unknown) => sha256(new TextEncoder().encode(JSON.stringify(value) + '\n'));
 
-function validateLayer(layer: Layer, index: number, source: Source): void {
-  const family = index < 15 ? (index % 5 === 4 ? 4 : 0) : index % 5 === 4 ? 19 : 15;
+export function gemma4V2ParameterShapes(
+  profile: Gemma4V2Profile,
+  index: number
+): Readonly<Record<string, readonly number[]>> {
+  const {full, shared} = gemma4V2LayerPlan(profile, index);
+  const hidden = profile.hiddenWidth;
+  const head = full ? 512 : 256;
+  const inner = shared ? profile.maxIntermediateWidth : profile.intermediateWidth;
+  return {
+    'self_attn.q_proj.weight': [8 * head, hidden],
+    'self_attn.q_norm.weight': [head],
+    ...(!shared
+      ? {
+          'self_attn.k_norm.weight': [head],
+          'self_attn.k_proj.weight': [profile.kvHeads * head, hidden],
+          'self_attn.v_proj.weight': [profile.kvHeads * head, hidden]
+        }
+      : {}),
+    'self_attn.o_proj.weight': [hidden, 8 * head],
+    'input_layernorm.weight': [hidden],
+    'post_attention_layernorm.weight': [hidden],
+    'pre_feedforward_layernorm.weight': [hidden],
+    'mlp.gate_proj.weight': [inner, hidden],
+    'mlp.up_proj.weight': [inner, hidden],
+    'mlp.down_proj.weight': [hidden, inner],
+    'post_feedforward_layernorm.weight': [hidden],
+    'per_layer_input_gate.weight': [256, hidden],
+    'per_layer_projection.weight': [hidden, 256],
+    'post_per_layer_input_norm.weight': [hidden]
+  };
+}
+
+function validateLayer(layer: Layer, index: number, source: Source, profile: Gemma4V2Profile): void {
+  const {family, shared} = gemma4V2LayerPlan(profile, index);
   const prefix = `model.language_model.layers.${index}.`;
   const scalar = source.tensors[layer.scalar];
   if (
@@ -33,16 +65,21 @@ function validateLayer(layer: Layer, index: number, source: Source): void {
     scalar.shape.length !== 1 ||
     scalar.shape[0] !== 1 ||
     !Array.isArray(layer.parameters) ||
-    layer.parameters.length !== (index < 15 ? 16 : 13)
+    layer.parameters.length !== (shared ? 13 : 16)
   )
     throw invalid('Invalid Gemma 4 v2 decoder layer binding.');
+  const shapes = gemma4V2ParameterShapes(profile, index);
   const seen = new Set<string>();
   for (const binding of layer.parameters) {
     const tensor = source.tensors[binding.name];
+    const shape = shapes[binding.name.slice(prefix.length)];
     if (
       !binding.name.startsWith(prefix) ||
       seen.has(binding.name) ||
       !tensor ||
+      !shape ||
+      !Array.isArray(binding.shape) ||
+      binding.shape.join(',') !== shape.join(',') ||
       binding.dtype !== 'BF16' ||
       tensor.dtype !== binding.dtype ||
       tensor.length !== binding.bytes ||
@@ -73,25 +110,32 @@ export function assertGemma4V2GraphBindings(
 }
 
 /** Internal test seam; normal loading uses both pinned manifests below. */
-export async function loadGemma4V2BindingsFromManifests(value: Bindings, expectedHash: string, source: Source) {
+export async function loadGemma4V2BindingsFromManifests(
+  value: Bindings,
+  expectedHash: string,
+  source: Source,
+  profile: Gemma4V2Profile = gemma4V2E2B
+) {
   if ((await digest(value)) !== expectedHash || (await digest(source)) !== value.sourceInventorySha256)
     throw invalid('Gemma 4 v2 binding or source inventory digest differs.');
   const manifest = JSON.parse(JSON.stringify(value)) as Bindings;
   if (
     manifest.format !== 'web-decision-gemma4-v2-decoder-bindings-v1' ||
-    manifest.repository !== GEMMA4_V2_REPOSITORY ||
-    manifest.revision !== GEMMA4_V2_REVISION ||
+    manifest.repository !== profile.repository ||
+    manifest.revision !== profile.revision ||
     !Array.isArray(manifest.layers) ||
-    manifest.layers.length !== 35
+    manifest.layers.length !== profile.layers
   )
     throw invalid('Invalid Gemma 4 v2 binding manifest.');
-  for (const family of [0, 4, 15, 19]) {
+  for (const family of gemma4V2GraphFamilies(profile)) {
     const graph = manifest.sourceGraphArtifacts[String(family)];
     if (!graph || !Number.isSafeInteger(graph.bytes) || graph.bytes < 1 || !/^[0-9a-f]{64}$/u.test(graph.sha256))
       throw invalid('Invalid Gemma 4 v2 source graph evidence.');
   }
-  for (const [index, layer] of manifest.layers.entries()) validateLayer(layer, index, source);
+  for (const [index, layer] of manifest.layers.entries()) validateLayer(layer, index, source, profile);
   return Object.freeze({
+    profile,
+    sourceInventorySha256: manifest.sourceInventorySha256,
     layer(index: number): Layer {
       if (!Number.isInteger(index) || index < 0 || index >= manifest.layers.length)
         throw new WebDecisionError('INVALID_INPUT', 'Gemma 4 v2 decoder layer is invalid.');

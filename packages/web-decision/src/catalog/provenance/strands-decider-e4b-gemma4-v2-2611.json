@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "modelId": "strands-decider-e4b-gemma4-v2-2611",
+  "status": "verified",
+  "sourceLineage": [
+    {
+      "role": "checkpoint",
+      "repository": "StrandsAgents/strands-decider-E4B-gemma4-v2-2611",
+      "revision": "1717bca732ba4ef8c8c531fbc9875fafaf858811",
+      "path": "model.safetensors",
+      "bytes": 15992595884,
+      "sha256": "125f1bb17ddcc6806b706675840d706b1fbdef9f75a001ee536ab1657e9d5cfd"
+    },
+    {
+      "role": "readout",
+      "repository": "StrandsAgents/strands-decider-E4B-gemma4-v2-2611",
+      "revision": "1717bca732ba4ef8c8c531fbc9875fafaf858811",
+      "path": "readout.safetensors",
+      "bytes": 1305712,
+      "sha256": "9e811750f3561cd607ba1fad78ab2ad2f29f8b43a527f07f4e8554f367af6e5c"
+    }
+  ],
+  "upstreamRuntime": {
+    "repository": "https://github.com/strands-labs/strands-decider",
+    "revision": "c3c845782095b31d438963ac2afcdfe41b49f757"
+  },
+  "upstreamBase": {
+    "repository": "google/gemma-4-E4B-it",
+    "revision": "ee0ef6023621cff504d758262d4e04895a5af4a2",
+    "source": "Pinned E4B model NOTICE"
+  },
+  "referenceFiles": {
+    "modelCard": {
+      "url": "https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v2-2611/resolve/1717bca732ba4ef8c8c531fbc9875fafaf858811/README.md",
+      "bytes": 26147,
+      "sha256": "0d0f972f37b69d1e055f9681a5cb5d55f9ad7893d0e8345a752d32411fb4e428"
+    },
+    "license": {
+      "path": "packages/web-decision/STRANDS-GEMMA4-V2-LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "upstreamUrl": "https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v2-2611/resolve/1717bca732ba4ef8c8c531fbc9875fafaf858811/LICENSE"
+    },
+    "notice": {
+      "path": "packages/web-decision/STRANDS-GEMMA4-E4B-V2-NOTICE",
+      "sha256": "68de55c16402b1e7a35c040b8e24a9c30ad59b90692b9b68cffb914bbf7cc8a2",
+      "upstreamUrl": "https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v2-2611/resolve/1717bca732ba4ef8c8c531fbc9875fafaf858811/NOTICE",
+      "upstreamSha256": "515bbf37b48b5b866a79396b206c8360169e134d38c03fc41e43fe7b4e34e490"
+    }
+  },
+  "rights": [
+    {
+      "subject": "Strands Gemma 4 E4B v2 and direct TVM WebGPU conversion",
+      "license": "Apache-2.0",
+      "redistribution": "conditional",
+      "conditions": [
+        "Preserve the original license and applicable notice.",
+        "Identify the model-specific TVM lowering, graph bindings, and scoring assets as browser adaptations."
+      ],
+      "evidence": {
+        "path": "packages/web-decision/STRANDS-GEMMA4-V2-LICENSE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    },
+    {
+      "subject": "Model, upstream protocol adaptation, and base model attribution",
+      "license": "Apache-2.0",
+      "redistribution": "conditional",
+      "conditions": [
+        "Pass on the original E4B model notice and identify the browser adaptation."
+      ],
+      "evidence": {
+        "path": "packages/web-decision/STRANDS-GEMMA4-E4B-V2-NOTICE",
+        "sha256": "68de55c16402b1e7a35c040b8e24a9c30ad59b90692b9b68cffb914bbf7cc8a2"
+      }
+    }
+  ],
+  "distributionScope": "The npm archive contains the native TVM graph, source range inventory, bindings, scoring and rotary assets, and attribution. Checkpoint and readout bytes come from the pinned source. GPU verification is separate.",
+  "conversion": {
+    "repository": "https://github.com/ykoh42/web-decision",
+    "revision": "6ff25516168147f071f80a79541603126f533131",
+    "recipe": {
+      "path": "packages/web-decision/src/catalog/provenance/strands-gemma4-v2-e4b-conversion.json",
+      "sha256": "ef409156f46666938f7bd0bd48e4a7bc724a65b60a6f7e60dd95e5a5456ba5ce"
+    },
+    "config": {
+      "path": "packages/web-decision/src/catalog/provenance/strands-gemma4-v2-e4b-conversion.json",
+      "sha256": "ef409156f46666938f7bd0bd48e4a7bc724a65b60a6f7e60dd95e5a5456ba5ce"
+    },
+    "toolchain": {
+      "path": "packages/web-decision/src/catalog/provenance/strands-gemma4-v2-e4b-conversion.json",
+      "sha256": "ef409156f46666938f7bd0bd48e4a7bc724a65b60a6f7e60dd95e5a5456ba5ce"
+    },
+    "artifactLockSha256": "53446f6ac9a52fa5726a53e5f05ef42eded9d0004c28f69014bcb20028354063"
+  }
+}

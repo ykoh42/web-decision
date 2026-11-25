@@ -1,4 +1,4 @@
-import {readVerifiedAsset, type AssetCache, type AssetFileMetadata} from '../assets.js';
+import type {AssetCache} from '../assets.js';
 import {WebDecisionError} from '../kev.js';
 import {createPolyfillWASI, instantiate} from '../runtime/tvm.generated.mjs';
 import type {DLDevice, Instance, Tensor, VirtualMachine} from '../runtime/tvm-types.js';
@@ -11,8 +11,9 @@ import {
 } from './gemma4-v2-gpu-errors.mjs';
 import type {Gemma4V2RunnerFactory} from './gemma4-v2-loader.mjs';
 import type {Gemma4V2RunnerInput} from './gemma4-v2-session.mjs';
+import {readGemma4V2Artifact, type Gemma4V2Artifact} from './gemma4-v2-artifact.mjs';
 
-export type Gemma4V2GraphAsset = Readonly<{base: URL; name: string; metadata: AssetFileMetadata}>;
+export type Gemma4V2GraphAsset = Gemma4V2Artifact;
 export interface Gemma4V2GraphAssets {
   readonly wasm: Gemma4V2GraphAsset;
   readonly localFrequency: Gemma4V2GraphAsset;
@@ -23,6 +24,8 @@ export interface Gemma4V2RunnerFactoryOptions {
   readonly assets: Gemma4V2GraphAssets;
   /** Internal: supplied only when assets.wasm contains the matching verified graphs. */
   readonly splitExecution?: Gemma4V2SplitExecution;
+  readonly bindings?: Parameters<typeof createGemma4V2Runner>[0]['bindings'];
+  readonly requireHardwareAdapter?: true;
   readonly createImageInserter: (
     input: Readonly<{
       runtime: Instance;
@@ -44,7 +47,7 @@ async function read(
   offline: boolean,
   signal?: AbortSignal | null
 ) {
-  return readVerifiedAsset(asset.base, {files: {[asset.name]: asset.metadata}}, asset.name, {cache, offline, signal});
+  return readGemma4V2Artifact(asset, {cache, offline, signal});
 }
 
 /** Connect verified graph artifacts and the pinned checkpoint to the concrete TVM runner. */
@@ -62,6 +65,11 @@ export function createGemma4V2RunnerFactory(options: Gemma4V2RunnerFactoryOption
     const adapter = await gpuApi.requestAdapter({powerPreference: 'high-performance'});
     signal?.throwIfAborted();
     if (!adapter) throw new WebDecisionError('UNSUPPORTED_ENVIRONMENT', 'No WebGPU adapter is available.');
+    if (
+      options.requireHardwareAdapter &&
+      (adapter.info?.isFallbackAdapter || Reflect.get(adapter, 'isFallbackAdapter') === true)
+    )
+      throw new WebDecisionError('UNSUPPORTED_ENVIRONMENT', 'This Gemma 4 v2 model requires hardware WebGPU.');
     const limits = adapter.limits;
     const device = await adapter.requestDevice({
       requiredLimits: {
@@ -115,6 +123,7 @@ export function createGemma4V2RunnerFactory(options: Gemma4V2RunnerFactoryOption
         localFrequency: new Float32Array(local),
         globalFrequency: new Float32Array(global),
         ...(options.splitExecution ? {splitExecution: options.splitExecution} : {}),
+        ...(options.bindings ? {bindings: options.bindings} : {}),
         insertImages,
         dispose() {
           lifecycle.close();
@@ -125,7 +134,7 @@ export function createGemma4V2RunnerFactory(options: Gemma4V2RunnerFactoryOption
       assertDeviceActive();
       const graphs = options.splitExecution?.graphs;
       const queryTiled = graphs !== undefined && Object.values(graphs).every((graph) => graph.query !== undefined);
-      return guardGemma4V2Runner(device, lifecycle, runner, queryTiled);
+      return guardGemma4V2Runner(device, lifecycle, runner, queryTiled, options.bindings?.profile);
     } catch (error) {
       lifecycle.close();
       try {

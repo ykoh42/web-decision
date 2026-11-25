@@ -66,14 +66,15 @@ def gather_ids_fake(indices, rows):
 class Projection(torch.nn.Module):
     def __init__(self, norm_eps, weights, norm):
         super().__init__()
-        self.projection = torch.nn.Linear(1536, 256, bias=False)
+        self.width = weights.shape[1]
+        self.projection = torch.nn.Linear(self.width, 256, bias=False)
         self.norm = Gemma4RMSNorm(256, eps=norm_eps)
         self.projection.weight.data.copy_(weights[:256])
         self.norm.weight.data.copy_(norm)
 
     def forward(self, hidden_states, indices, rows):
         return (
-            self.norm(self.projection(hidden_states) * (1536**-0.5))
+            self.norm(self.projection(hidden_states) * (self.width**-0.5))
             + gather_ids(indices, rows)
         ) * (2**-0.5)
 
@@ -92,9 +93,9 @@ def convert_gather(node, importer):
 def build_per_layer_ir(checkpoint):
     config = transformers.AutoConfig.from_pretrained(str(checkpoint)).text_config
     with safe_open(checkpoint / "model.safetensors", framework="pt") as source:
-        weights = source.get_tensor(
+        weights = source.get_slice(
             "model.language_model.per_layer_model_projection.weight"
-        ).float()
+        )[:256].float()
         norm = source.get_tensor(
             "model.language_model.per_layer_projection_norm.weight"
         ).float()
@@ -102,7 +103,7 @@ def build_per_layer_ir(checkpoint):
     length = torch.export.Dim("length", min=2)
     count = torch.export.Dim("unique", min=2, max=262144)
     inputs = (
-        torch.zeros((1, 80, 1536)),
+        torch.zeros((1, 80, config.hidden_size)),
         torch.arange(80, dtype=torch.int32),
         torch.zeros((80, 128), dtype=torch.uint32),
     )

@@ -6,7 +6,7 @@ import {lstat, readFile, realpath} from 'node:fs/promises';
 import {isAbsolute, join, relative, resolve, sep} from 'node:path';
 
 export const MODEL_PROVENANCE_MANIFEST_PATH = 'src/catalog/model-provenance.json';
-export const MODEL_PROVENANCE_MANIFEST_SHA256 = '99b8ba2cb8cd07aa0e89abc2340147a77c4ea0c4f571c86df2d13e18a61c75f4';
+export const MODEL_PROVENANCE_MANIFEST_SHA256 = '19b4d9119f2bdcdd9bdc738950719aed7bc47f4c5ecc96b76974601ddbcf05f4';
 export const MODEL_PROVENANCE_EVIDENCE_ROOT = 'src/catalog/provenance';
 export const RELEASE_TEST_PROVENANCE_MANIFEST_SHA256 =
   '2f709fc940e00bcfe15f4e9f49c49c067d9654affa0d17d5997c42677e277870';
@@ -315,6 +315,7 @@ export async function validateCommittedEvidenceReference(
         'packages/web-decision/STRANDS-GEMMA4-V2-NOTICE',
         'packages/web-decision/STRANDS-GEMMA4-V1-LICENSE.md',
         'packages/web-decision/STRANDS-GEMMA4-V1-NOTICE',
+        'packages/web-decision/STRANDS-GEMMA4-E4B-V2-NOTICE',
         'packages/web-decision/QWEN-APACHE-LICENSE.txt',
         'packages/web-decision/STRANDS-QWEN35-LICENSE.md'
       ].includes(path),

@@ -487,6 +487,118 @@
           "sourceSha256": "31220ff165a8bb6e48b87a85de11cbfc8660b7047049ea2f91872e1b6ddb45a9"
         }
       ]
+    },
+    "strands-decider-e4b-gemma4-v2-2611": {
+      "schemaVersion": 1,
+      "manifest": {
+        "sourcePath": "assets/strands-gemma4-v2-e4b/manifest.json",
+        "rawSha256": "820d4c6880dc92da1eebdb0ac9f66edb5881d1ed968ae27f4eb90f3540bc8fe1",
+        "canonicalSha256": "75f3f270bbf18aba58e0f27acc7a964f58bd40588dffe9f30b8ba8947f3d2594",
+        "canonicalBytes": 1176,
+        "experimental": false,
+        "files": {
+          "gemma4-v2-e4b.json": {
+            "bytes": 1908,
+            "sha256": "5265c97c86cd3663bb878a1b960b273df06d31fc3691fed3ec05165e747079ec"
+          },
+          "decoder-bindings.json": {
+            "bytes": 88718,
+            "sha256": "7e253b6df1ffa7123d73cebbb34f498912b12a2c1ab4c7097efc8c60c92d8a35"
+          },
+          "graph.wasm": {
+            "bytes": 5440660,
+            "sha256": "bb28d9dbe1c091b9a22bc1ec8889997547f059e0472edecb0c156422763ffdab"
+          },
+          "rope-global.f32": {
+            "bytes": 1024,
+            "sha256": "71a80d617056a8be95eeeb385ebcc01c7fb2c73d5430a8ce862ed6c94179d076"
+          },
+          "rope-local.f32": {
+            "bytes": 512,
+            "sha256": "cc63341a0ac42a60b986ed638fd0d45b838b72fabeffec059c463eac4ed9ea15"
+          },
+          "scoring-e4b.bin": {
+            "bytes": 747544,
+            "sha256": "8b83f86360da8d21ad9ebbfa993d6cab4f0d6280a606947b1fc1f9cdffe3760d"
+          },
+          "source-inventory.json": {
+            "bytes": 1176633,
+            "sha256": "e8b4bfa6aaa72f47a34a81c8ed56001a23b094133473014b2819ff1f881ce8ef"
+          },
+          "vision-bindings.json": {
+            "bytes": 122912,
+            "sha256": "b23ea895ca2636c20f36f8327d252cd5feca0ebc6c1f73f7aa3c1af5a5d00885"
+          }
+        }
+      },
+      "bundledRuntimeFiles": [
+        {
+          "manifestName": "gemma4-v2-e4b.json",
+          "sourcePath": "assets/strands-gemma4-v2-e4b/gemma4-v2-e4b.json",
+          "bytes": 1908,
+          "sha256": "5265c97c86cd3663bb878a1b960b273df06d31fc3691fed3ec05165e747079ec"
+        },
+        {
+          "manifestName": "decoder-bindings.json",
+          "sourcePath": "assets/strands-gemma4-v2-e4b/decoder-bindings.json",
+          "bytes": 88718,
+          "sha256": "7e253b6df1ffa7123d73cebbb34f498912b12a2c1ab4c7097efc8c60c92d8a35"
+        },
+        {
+          "manifestName": "graph.wasm",
+          "sourcePath": "assets/strands-gemma4-v2-e4b/graph.wasm",
+          "bytes": 5440660,
+          "sha256": "bb28d9dbe1c091b9a22bc1ec8889997547f059e0472edecb0c156422763ffdab"
+        },
+        {
+          "manifestName": "rope-global.f32",
+          "sourcePath": "assets/strands-gemma4-v2-e4b/rope-global.f32",
+          "bytes": 1024,
+          "sha256": "71a80d617056a8be95eeeb385ebcc01c7fb2c73d5430a8ce862ed6c94179d076"
+        },
+        {
+          "manifestName": "rope-local.f32",
+          "sourcePath": "assets/strands-gemma4-v2-e4b/rope-local.f32",
+          "bytes": 512,
+          "sha256": "cc63341a0ac42a60b986ed638fd0d45b838b72fabeffec059c463eac4ed9ea15"
+        },
+        {
+          "manifestName": "scoring-e4b.bin",
+          "sourcePath": "assets/strands-gemma4-v2-e4b/scoring-e4b.bin",
+          "bytes": 747544,
+          "sha256": "8b83f86360da8d21ad9ebbfa993d6cab4f0d6280a606947b1fc1f9cdffe3760d"
+        },
+        {
+          "manifestName": "source-inventory.json",
+          "sourcePath": "assets/strands-gemma4-v2-e4b/source-inventory.json",
+          "bytes": 1176633,
+          "sha256": "e8b4bfa6aaa72f47a34a81c8ed56001a23b094133473014b2819ff1f881ce8ef"
+        },
+        {
+          "manifestName": "vision-bindings.json",
+          "sourcePath": "assets/strands-gemma4-v2-e4b/vision-bindings.json",
+          "bytes": 122912,
+          "sha256": "b23ea895ca2636c20f36f8327d252cd5feca0ebc6c1f73f7aa3c1af5a5d00885"
+        }
+      ],
+      "upstreams": [
+        {
+          "role": "checkpoint",
+          "repository": "StrandsAgents/strands-decider-E4B-gemma4-v2-2611",
+          "revision": "1717bca732ba4ef8c8c531fbc9875fafaf858811",
+          "sourcePath": "model.safetensors",
+          "sourceBytes": 15992595884,
+          "sourceSha256": "125f1bb17ddcc6806b706675840d706b1fbdef9f75a001ee536ab1657e9d5cfd"
+        },
+        {
+          "role": "readout",
+          "repository": "StrandsAgents/strands-decider-E4B-gemma4-v2-2611",
+          "revision": "1717bca732ba4ef8c8c531fbc9875fafaf858811",
+          "sourcePath": "readout.safetensors",
+          "sourceBytes": 1305712,
+          "sourceSha256": "9e811750f3561cd607ba1fad78ab2ad2f29f8b43a527f07f4e8554f367af6e5c"
+        }
+      ]
     }
   }
 }

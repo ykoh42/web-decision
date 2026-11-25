@@ -3,7 +3,7 @@ import sourceInventory from '../../assets/strands-gemma4-v2/source-inventory.jso
 import {sha256} from '../assets.js';
 import {WebDecisionError} from '../kev.js';
 import type {DLDevice, Instance, Tensor} from '../runtime/tvm-types.js';
-import {GEMMA4_V2_REPOSITORY, GEMMA4_V2_REVISION} from './gemma4-v2-source.mts';
+import {gemma4V2E2B, type Gemma4V2Profile} from './gemma4-v2-profile.mjs';
 import type {Gemma4V2VisionWeights} from './gemma4-v2-vision.mts';
 
 const BINDING_SHA256 = '23255ad23212dc2d286ed58d2a09deed429b0aac2895536699a4ddb41be2616f';
@@ -22,7 +22,12 @@ type Bindings = Readonly<{
 type SourceInventory = Readonly<{
   tensors: Readonly<Record<string, {shape: readonly number[]; dtype: string; length: number}>>;
 }>;
-type SourceReader = Readonly<{readTensor(name: string, signal?: AbortSignal | null): Promise<Uint8Array>}>;
+type SourceReader = Readonly<{
+  profile?: Gemma4V2Profile;
+  inventorySha256?: string;
+  readTensor(name: string, signal?: AbortSignal | null): Promise<Uint8Array>;
+}>;
+
 const invalid = (message: string) => new WebDecisionError('INVALID_ASSET', message);
 const digest = (value: unknown) => sha256(new TextEncoder().encode(JSON.stringify(value) + '\n'));
 
@@ -67,21 +72,23 @@ export function assertGemma4V2VisionGraphBindings(
 export async function loadGemma4V2VisionBindingsFromManifests(
   value: Bindings,
   expectedHash: string,
-  source: SourceInventory
+  source: SourceInventory,
+  profile: Gemma4V2Profile = gemma4V2E2B
 ) {
   if ((await digest(value)) !== expectedHash || (await digest(source)) !== value.sourceInventorySha256)
     throw invalid('Vision binding or source inventory digest differs.');
   const manifest = JSON.parse(JSON.stringify(value)) as Bindings;
   if (
     manifest.format !== 'web-decision-gemma4-v2-vision-bindings-v1' ||
-    manifest.repository !== GEMMA4_V2_REPOSITORY ||
-    manifest.revision !== GEMMA4_V2_REVISION ||
+    manifest.repository !== profile.repository ||
+    manifest.revision !== profile.revision ||
     !Array.isArray(manifest.layers) ||
     manifest.layers.length !== 16 ||
     !Array.isArray(manifest.patch) ||
     manifest.patch.length !== 2 ||
     !Array.isArray(manifest.projection) ||
-    manifest.projection.length !== 1
+    manifest.projection.length !== 1 ||
+    manifest.projection[0]?.shape.join(',') !== `${profile.hiddenWidth},768`
   )
     throw invalid('Invalid Gemma 4 vision binding manifest.');
   for (const name of ['patch', 'layer', 'projection']) {
@@ -96,7 +103,7 @@ export async function loadGemma4V2VisionBindingsFromManifests(
       throw invalid('Invalid Gemma 4 vision layer binding.');
     validateParameters(layer.parameters, source, `model.vision_tower.encoder.layers.${index}.`);
   }
-  return manifest;
+  return {...manifest, profile};
 }
 
 export function loadPinnedGemma4V2VisionBindings() {
@@ -123,9 +130,15 @@ export async function loadGemma4V2VisionWeights(
   runtime: Instance,
   device: DLDevice,
   source: SourceReader,
-  signal?: AbortSignal | null
+  signal?: AbortSignal | null,
+  supplied?: Awaited<ReturnType<typeof loadGemma4V2VisionBindingsFromManifests>>
 ): Promise<Gemma4V2VisionWeights> {
-  const bindings = await loadPinnedGemma4V2VisionBindings();
+  const bindings = supplied ?? (await loadPinnedGemma4V2VisionBindings());
+  if (
+    bindings.profile !== gemma4V2E2B &&
+    (source.profile !== bindings.profile || source.inventorySha256 !== bindings.sourceInventorySha256)
+  )
+    throw invalid('Gemma 4 vision and checkpoint bindings differ.');
   async function upload(parameters: readonly Parameter[]): Promise<Tensor[]> {
     const tensors: Tensor[] = [];
     for (const parameter of parameters) {

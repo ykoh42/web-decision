@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {test} from 'node:test';
+import {gemma4V2ParameterShapes, loadGemma4V2BindingsFromManifests} from '../src/strands/gemma4-v2-bindings.mjs';
+import {gemma4V2E4B, gemma4V2LayerPlan} from '../src/strands/gemma4-v2-profile.mjs';
 import {createGemma4V2Runner} from '../src/strands/gemma4-v2-runner.mjs';
+import {queryTiledSplitGraphs} from '../src/strands/gemma4-v2-split-adapter.mjs';
 import type {Gemma4V2RunnerInput} from '../src/strands/gemma4-v2-session.mjs';
 
 function setup() {
@@ -370,6 +374,196 @@ test('does not upload prefetched rows when cancellation arrives as the projectio
       false
     );
     assert.equal(fake.scopes.length, 0);
+  } finally {
+    await runner.dispose();
+  }
+});
+
+function e4bBindingFixture() {
+  const profile = gemma4V2E4B;
+  const tensors: Record<string, {shape: readonly number[]; dtype: string; length: number}> = {};
+  const layers = Array.from({length: 42}, (_, layer) => {
+    const prefix = `model.language_model.layers.${layer}.`;
+    const scalar = `${prefix}layer_scalar`;
+    tensors[scalar] = {dtype: 'BF16', shape: [1], length: 2};
+    const parameters = Object.entries(gemma4V2ParameterShapes(profile, layer)).map(([key, shape]) => {
+      const name = prefix + key;
+      const bytes = shape.reduce((a, b) => a * b, 2);
+      tensors[name] = {dtype: 'BF16', shape, length: bytes};
+      return {name, shape, dtype: 'BF16', bytes, packedWords: bytes / 4};
+    });
+    return {layer, family: gemma4V2LayerPlan(profile, layer).family, scalar, parameters};
+  });
+  const source = {tensors};
+  const binding = {
+    format: 'web-decision-gemma4-v2-decoder-bindings-v1',
+    repository: profile.repository,
+    revision: profile.revision,
+    sourceInventorySha256: fixtureDigest(source),
+    sourceGraphArtifacts: Object.fromEntries(
+      [0, 5, 24, 29].map((family) => [family, {bytes: 8, sha256: '1'.repeat(64)}])
+    ),
+    layers
+  };
+  return {source, binding, profile};
+}
+
+function fixtureDigest(value: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify(value) + '\n')
+    .digest('hex');
+}
+
+test('E4B runtime rejects shape drift and source or graph mismatches', async () => {
+  const {binding, profile, source} = e4bBindingFixture();
+  const fake = setup();
+  const bindings = await loadGemma4V2BindingsFromManifests(binding, fixtureDigest(binding), source, profile);
+  assert.deepEqual(
+    bindings.layer(0).parameters.find((param) => param.name.endsWith('k_proj.weight'))?.shape,
+    [512, 2560]
+  );
+  assert.deepEqual(
+    bindings.layer(5).parameters.find((param) => param.name.endsWith('k_proj.weight'))?.shape,
+    [1024, 2560]
+  );
+  assert.equal(
+    bindings.layer(24).parameters.some((param) => param.name.endsWith('k_proj.weight')),
+    false
+  );
+  await assert.rejects(createGemma4V2Runner({...fake.deps, bindings} as never), /profiles differ/);
+  const matching = {
+    ...fake.deps,
+    bindings,
+    source: {...fake.deps.source, profile, inventorySha256: fixtureDigest(source)}
+  };
+  await assert.rejects(createGemma4V2Runner(matching as never), /requires query tiling/);
+  await assert.rejects(
+    createGemma4V2Runner({...matching, source: {...matching.source, inventorySha256: '0'.repeat(64)}} as never),
+    /inventory pins differ/
+  );
+  const bad = structuredClone(binding);
+  const otherSource = structuredClone(source);
+  const param = bad.layers[5]!.parameters.find((entry) => entry.name.endsWith('k_proj.weight'))!;
+  param.shape = [2560, 1024];
+  otherSource.tensors[param.name]!.shape = param.shape;
+  bad.sourceInventorySha256 = fixtureDigest(otherSource);
+  await assert.rejects(loadGemma4V2BindingsFromManifests(bad, fixtureDigest(bad), otherSource, profile), /parameter/);
+});
+
+test('E4B runner routes 42 layers through two KV groups and preserves final short query tile', async () => {
+  const {binding, profile, source} = e4bBindingFixture();
+  const fake = setup();
+  const bindings = await loadGemma4V2BindingsFromManifests(binding, fixtureDigest(binding), source, profile);
+  const {runtime, device, vm} = fake.deps;
+  const shape = (value: unknown) => (value as {shape: number[]}).shape;
+  const copy = (value: unknown) => (value as {copied: Int32Array}).copied;
+  const tuple = (...dimensions: number[][]) => {
+    const values = dimensions.map((sizes) => runtime.empty(sizes, 'float32'));
+    return {size: () => values.length, get: (index: number) => values[index]!};
+  };
+  const produced: ReturnType<typeof tuple>[] = [];
+  const projectionOffsets: number[] = [];
+  const originalGet = vm.getFunction.bind(vm);
+  vm.getFunction =
+    (name) =>
+    (...args: unknown[]) => {
+      if (name === 'word_packed_main') {
+        fake.calls.push({name, args});
+        return runtime.empty([1, shape(args[1])[0]!, 2560], 'float32');
+      }
+      if (name === 'ple_packed_main') {
+        fake.calls.push({name, args});
+        return runtime.empty([1, shape(args[1])[0]!, 256], 'float32');
+      }
+      if (name.startsWith('rope_')) return runtime.empty([1, shape(args[0])[0]!, 2 * shape(args[1])[0]!], 'float32');
+      if (/^query\d+_kv_main$/u.test(name)) {
+        fake.calls.push({name, args});
+        const width = name === 'query5_kv_main' ? 512 : 256;
+        const values = tuple([1, 2, shape(args[0])[1]!, width], [1, 2, shape(args[0])[1]!, width]);
+        produced.push(values);
+        return values;
+      }
+      if (/^query\d+_weights_main$/u.test(name)) return tuple(...args.map(() => [1]));
+      if (name.startsWith('query_rope')) {
+        const sizes = [1, shape(args[3])[1]!, shape(args[0])[2]!];
+        return tuple(sizes, sizes);
+      }
+      if (name === 'split_slice_main') {
+        const length = shape(args[3])[1]!;
+        return tuple([1, length, 2560], [1, length, 256]);
+      }
+      if (name.endsWith('unpack_t_main')) return tuple(...args.map(() => [1]));
+      if (name.endsWith('_chunk_main')) {
+        fake.calls.push({name, args});
+        assert.equal((args[5] as {disposed: boolean}).disposed, false);
+        assert.equal((args[6] as {disposed: boolean}).disposed, false);
+        return runtime.empty(shape(args[0]), 'float32');
+      }
+      if (name.endsWith('optimized_tail_main')) return runtime.empty(shape(args[0]), 'float32');
+      if (name === 'split_concat_main')
+        return runtime.empty([1, shape(args[0])[1]! + shape(args[1])[1]!, 2560], 'float32');
+      return originalGet(name)(...args);
+    };
+  const graph = queryTiledSplitGraphs(profile);
+  assert.deepEqual(Object.keys(graph), ['0', '5', '24', '29']);
+  assert.ok(Object.values(graph).every((family) => !family.attention));
+  const runner = await createGemma4V2Runner({
+    ...fake.deps,
+    device,
+    bindings,
+    readout: new Uint8Array(255 * 2560 * 2),
+    source: {
+      ...fake.deps.source,
+      profile,
+      inventorySha256: fixtureDigest(source),
+      async readTensorRange(_name: string, offset: number, bytes: number) {
+        assert.equal(bytes, 256 * 2560 * 2);
+        projectionOffsets.push(offset);
+        return new Uint8Array(4);
+      }
+    },
+    splitExecution: {graphs: graph, chunkTokens: 3}
+  } as never);
+  try {
+    assert.equal((await runner.run(request)).length, 255);
+    const chunks = fake.calls.filter(({name}) => name.endsWith('_chunk_main'));
+    assert.equal(chunks.length, 84);
+    assert.equal(produced.length, 24);
+    assert.deepEqual(
+      projectionOffsets,
+      Array.from({length: 42}, (_, i) => i * 256 * 2560 * 2)
+    );
+    for (let i = 0; i < 42; i++) {
+      const {family, full} = gemma4V2LayerPlan(profile, i);
+      const expected = produced[i < 24 ? i : full ? 23 : 22]!;
+      const pair = chunks.slice(i * 2, i * 2 + 2);
+      assert.deepEqual(
+        pair.map(({name}) => name),
+        [`query${family}_chunk_main`, `query${family}_chunk_main`]
+      );
+      assert.deepEqual(
+        pair.map(({args}) => shape(args[0])),
+        [
+          [1, 3, 2560],
+          [1, 1, 2560]
+        ]
+      );
+      assert.deepEqual(
+        pair.map(({args}) => Array.from(copy(args[4]))),
+        [
+          [3, 0],
+          [3, 3]
+        ]
+      );
+      for (const {args} of pair) {
+        assert.equal(args[5], expected.get(0));
+        assert.equal(args[6], expected.get(1));
+      }
+    }
+    assert.deepEqual(shape(fake.calls.find(({name}) => name === 'word_packed_main')!.args[0]), [3, 1280]);
+    assert.deepEqual(shape(fake.calls.at(-1)!.args[2]), [326400]);
+    assert.equal(fake.scopes.length, 0);
+    assert.ok(produced.every((values) => values.get(0).disposed && values.get(1).disposed));
   } finally {
     await runner.dispose();
   }

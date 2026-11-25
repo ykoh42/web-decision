@@ -1,0 +1,15 @@
+Strands Decider v2 E4B
+
+Derived from google/gemma-4-E4B-it, revision ee0ef6023621cff504d758262d4e04895a5af4a2, under the Apache License 2.0
+(https://ai.google.dev/gemma/docs/gemma_4_license).
+
+Modifications: the text decoder was fine-tuned, and a decision readout of 255 rows, one per
+answer code, takes the place of the generation output layer; it started from the tied
+output-embedding rows of those codes. Every layer reads the prompt with the decision
+interface's prefix-bidirectional attention. Every other part of the base model, its image
+and audio input layers where it has them, is the base model's, unchanged.
+
+Gemma is a trademark of Google LLC. No affiliation with or endorsement by Google is implied.
+
+web-decision adapted the pinned Strands model for browser-local TVM WebGPU
+inference, including model-specific lowering, graph bindings, and scoring assets.

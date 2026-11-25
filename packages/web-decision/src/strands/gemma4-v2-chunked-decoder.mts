@@ -7,7 +7,7 @@ type Tuple = {size(): number; get(index: number): OwnedTensor};
 
 type QueryGraphs = Readonly<{weights: string; chunk: string; rope: string; kv?: string}>;
 type GraphNames = Readonly<{
-  attention: string;
+  attention?: string;
   unpack: string;
   tail: string;
   slice: string;
@@ -50,10 +50,11 @@ type Context = Readonly<{
   device: DLDevice;
   vm: VirtualMachine;
   graphs: GraphNames;
+  hiddenWidth?: number;
   signal?: AbortSignal | null;
 }>;
 
-function validate(input: Gemma4V2ChunkedDecoderInput): void {
+function validate(input: Gemma4V2ChunkedDecoderInput, hiddenWidth: number): void {
   const {tokens, chunkTokens} = input.plan;
   if (
     !Number.isSafeInteger(tokens) ||
@@ -66,7 +67,7 @@ function validate(input: Gemma4V2ChunkedDecoderInput): void {
     throw new RangeError('Invalid Gemma 4 chunk execution plan.');
   if (
     input.hidden.dtype !== 'float32' ||
-    input.hidden.shape.join(',') !== `1,${tokens},1536` ||
+    input.hidden.shape.join(',') !== `1,${tokens},${hiddenWidth}` ||
     input.perLayer.dtype !== 'float32' ||
     input.perLayer.shape.join(',') !== `1,${tokens},256` ||
     (input.cache.length !== 0 && input.cache.length !== 2) ||
@@ -116,6 +117,7 @@ function disposeRemaining(owned: Set<OwnedTensor>, retained: Set<OwnedTensor>): 
 }
 
 function attention(context: Context, input: Gemma4V2ChunkedDecoderInput): {hidden: Tensor; tuple?: Tuple} {
+  if (!context.graphs.attention) throw new Error('Missing Gemma 4 attention graph.');
   const result = context.vm.getFunction(context.graphs.attention)(
     input.hidden,
     input.cosine,
@@ -213,7 +215,7 @@ async function makeChunk(
       input.scale,
       ...weights
     ) as OwnedTensor;
-    if (output.dtype !== 'float32' || output.shape.join(',') !== `1,${length},1536`)
+    if (output.dtype !== 'float32' || output.shape.join(',') !== `1,${length},${context.hiddenWidth ?? 1536}`)
       throw new Error('Unexpected Gemma 4 chunk output.');
     return detach(context.runtime, owned, output);
   });
@@ -252,7 +254,8 @@ export async function runGemma4V2ChunkedDecoder(
   context: Context,
   input: Gemma4V2ChunkedDecoderInput
 ): Promise<Gemma4V2ChunkedDecoderOutput> {
-  validate(input);
+  const hiddenWidth = context.hiddenWidth ?? 1536;
+  validate(input, hiddenWidth);
   context.signal?.throwIfAborted();
   const owned = new Set<OwnedTensor>();
   const retained = new Set<OwnedTensor>();
@@ -267,7 +270,7 @@ export async function runGemma4V2ChunkedDecoder(
         for (let start = 0; start < input.plan.tokens; start += input.plan.chunkTokens)
           chunks.push(await makeChunk(context, input, owned, attended.hidden, weights, start, query));
         const hidden = await joinChunks(context, owned, chunks);
-        if (hidden.shape.join(',') !== `1,${input.plan.tokens},1536`)
+        if (hidden.shape.join(',') !== `1,${input.plan.tokens},${hiddenWidth}`)
           throw new Error('Unexpected Gemma 4 assembled output.');
         context.signal?.throwIfAborted();
         retained.add(hidden);
