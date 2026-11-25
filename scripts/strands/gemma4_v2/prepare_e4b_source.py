@@ -4,9 +4,16 @@ import argparse
 import hashlib
 import json
 import math
+import sys
+import tempfile
 from pathlib import Path
 
-from build_source_inventory import hash_segments, make_segments, read_header
+from build_source_inventory import (
+    hash_stream_segments,
+    make_segments,
+    read_header,
+    read_header_bytes,
+)
 
 REPOSITORY = "StrandsAgents/strands-decider-E4B-gemma4-v2-2611"
 REVISION = "1717bca732ba4ef8c8c531fbc9875fafaf858811"
@@ -150,39 +157,69 @@ def check_model_tensors(tensors):
             raise ValueError(f"Unexpected E4B v2 model tensor: {name}")
 
 
-def prepare(root):
+def prepare(root, stream=None):
     assets = verify_small_inputs(root)
     model = root / "model.safetensors"
-    size, expected = FILE_PINS[model.name]
+    if stream is not None:
+        return stream_inventory(stream, assets)
+    size, _ = FILE_PINS[model.name]
     with model.open("rb") as source:
         if model.stat().st_size != size:
             raise ValueError("E4B v2 checkpoint size differs from its pin")
-        header, tensors = read_header(source)
-        check_model_tensors(tensors)
-        digest, chunks = hash_segments(source, make_segments(tensors, size))
+        return stream_inventory(source, assets)
+
+
+def stream_inventory(stream, assets):
+    filename = "model.safetensors"
+    size, expected = FILE_PINS[filename]
+    header, tensors = read_header_bytes(stream)
+    check_model_tensors(tensors)
+    digest, chunks = hash_stream_segments(stream, make_segments(tensors, size), header)
     if digest != expected:
         raise ValueError("E4B v2 checkpoint SHA-256 differs from its pin")
     return {
         "format": "web-decision-strands-gemma4-v2-source-v1",
         "repository": REPOSITORY,
         "revision": REVISION,
-        "file": model.name,
+        "file": filename,
         "bytes": size,
         "sha256": digest,
-        "headerBytes": header,
+        "headerBytes": len(header),
         "chunks": chunks,
         "tensors": tensors,
         "smallAssets": assets,
     }
 
 
+def write_inventory(path, inventory):
+    with tempfile.NamedTemporaryFile(
+        dir=path.parent, prefix=".e4b-inventory-", mode="w", delete=False
+    ) as output:
+        staged = Path(output.name)
+        try:
+            json.dump(inventory, output, separators=(",", ":"))
+            output.write("\n")
+            output.close()
+            staged.replace(path)
+        finally:
+            staged.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("inventory", type=Path)
+    parser.add_argument(
+        "--stdin", action="store_true", help="Read the complete checkpoint from stdin."
+    )
     args = parser.parse_args()
-    inventory = prepare(args.checkpoint)
-    args.inventory.write_text(json.dumps(inventory, separators=(",", ":")) + "\n")
+    if args.inventory.resolve() == (args.checkpoint / "model.safetensors").resolve():
+        parser.error("inventory output must differ from the model checkpoint")
+    try:
+        inventory = prepare(args.checkpoint, sys.stdin.buffer if args.stdin else None)
+        write_inventory(args.inventory, inventory)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"E4B input verification failed: {error}\n")
 
 
 if __name__ == "__main__":

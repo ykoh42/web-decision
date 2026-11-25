@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import struct
 import tempfile
@@ -6,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from build_source_inventory import EMBEDDINGS
+from build_source_inventory import CHUNK, EMBEDDINGS
 from prepare_e4b_source import (
     FILE_PINS,
     REVISION,
@@ -14,6 +15,7 @@ from prepare_e4b_source import (
     check_small_input_shapes,
     prepare,
     verified_asset,
+    write_inventory,
 )
 
 
@@ -32,6 +34,19 @@ def write_bf16(path, shapes):
         offset += size
     encoded = json.dumps(header).encode()
     path.write_bytes(struct.pack("<Q", len(encoded)) + encoded + bytes(offset))
+
+
+class ForwardOnly:
+    def __init__(self, payload, fragment=19):
+        self._raw = io.BytesIO(payload)
+        self.fragment = fragment
+        self.largest_request = 0
+
+    def read(self, count):
+        if not 0 < count <= CHUNK:
+            raise AssertionError(f"Unexpected unbounded or oversized read: {count}")
+        self.largest_request = max(count, self.largest_request)
+        return self._raw.read(min(count, self.fragment))
 
 
 class TestPrepareE4BSource(unittest.TestCase):
@@ -155,6 +170,71 @@ class TestPrepareE4BSource(unittest.TestCase):
             (self.root / "tokenizer.json").unlink()
             with self.assertRaises(FileNotFoundError):
                 prepare(self.root)
+
+    def test_stream_matches_file_inventory_without_seeking(self):
+        self.write_small_inputs()
+        model = self.root / "model.safetensors"
+        write_bf16(model, {**dict.fromkeys(EMBEDDINGS, [130, 8]), "tail": [CHUNK]})
+        pins = {}
+        for p in self.root.iterdir():
+            pins[p.name] = (
+                p.stat().st_size,
+                hashlib.sha256(p.read_bytes()).hexdigest(),
+            )
+        payload = model.read_bytes()
+        with (
+            patch.dict(FILE_PINS, pins, clear=True),
+            patch("prepare_e4b_source.check_model_tensors"),
+        ):
+            local = prepare(self.root)
+            model.unlink()
+            streamed = ForwardOnly(payload, fragment=317)
+            actual = prepare(self.root, streamed)
+        self.assertEqual(actual, local)
+        self.assertEqual(streamed.largest_request, CHUNK)
+        self.assertFalse(model.exists())
+        for offset, length, digest in actual["chunks"]:
+            self.assertEqual(
+                digest, hashlib.sha256(payload[offset : offset + length]).hexdigest()
+            )
+
+    def test_stream_rejects_truncation_extra_bytes_and_full_hash_mismatch(self):
+        model = self.root / "model.safetensors"
+        write_bf16(model, dict.fromkeys(EMBEDDINGS, [2, 4]))
+        payload = model.read_bytes()
+        output = self.root / "inventory.json"
+        output.write_text("previous inventory")
+        invalid = (
+            (b"", "Truncated"),
+            (payload[:4], "Truncated"),
+            (payload[:23], "Truncated"),
+            (payload[:-1], "Truncated"),
+            (payload + b"extra", "expected end"),
+            (payload[:-1] + b"\x01", "checkpoint SHA-256"),
+        )
+        with (
+            patch.dict(
+                FILE_PINS,
+                {model.name: (len(payload), hashlib.sha256(payload).hexdigest())},
+            ),
+            patch("prepare_e4b_source.verify_small_inputs", return_value={}),
+            patch("prepare_e4b_source.check_model_tensors"),
+        ):
+            for data, error in invalid:
+                with self.subTest(length=len(data), error=error):
+                    with self.assertRaisesRegex(ValueError, error):
+                        write_inventory(output, prepare(self.root, ForwardOnly(data)))
+                    self.assertEqual(output.read_text(), "previous inventory")
+            write_inventory(output, prepare(self.root, ForwardOnly(payload)))
+            self.assertEqual(json.loads(output.read_text())["bytes"], len(payload))
+
+    def test_atomic_output_preserves_existing_bytes_on_serialization_failure(self):
+        output = self.root / "inventory.json"
+        output.write_text("original")
+        with self.assertRaises(TypeError):
+            write_inventory(output, {"unexpected": object()})
+        self.assertEqual(output.read_text(), "original")
+        self.assertEqual(list(self.root.iterdir()), [output])
 
 
 if __name__ == "__main__":
