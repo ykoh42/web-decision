@@ -74,14 +74,13 @@ export type StrandsQwen35ModelId = Extract<ModelId, 'strands-decider-2b-qwen3.5-
 export type StrandsQwen35LoadOptions = StrandsQwen35CandidateLoadOptions & Readonly<{modelId: StrandsQwen35ModelId}>;
 export type Mapika2bModelId = Extract<ModelId, 'mapika-decider-2b-v12'>;
 export type Mapika2bCuratedLoadOptions = Mapika2bLoadOptions & Readonly<{modelId: Mapika2bModelId}>;
-export type StrandsGemma4V2ModelId = Extract<
-  ModelId,
-  'strands-decider-e2b-gemma4-v2-2611' | 'strands-decider-e4b-gemma4-v2-2611'
->;
-export interface StrandsGemma4V2LoadOptions<Id extends StrandsGemma4V2ModelId = StrandsGemma4V2ModelId> extends Omit<
-  CommonLoadOptions,
-  'modelId'
-> {
+export type StrandsGemma4V2ModelId = Extract<ModelId, 'strands-decider-e2b-gemma4-v2-2611'>;
+export type StrandsGemma4V2FamilyModelId =
+  | StrandsGemma4V2ModelId
+  | Extract<ModelId, 'strands-decider-e4b-gemma4-v2-2611'>;
+export interface StrandsGemma4V2LoadOptions<
+  Id extends StrandsGemma4V2FamilyModelId = StrandsGemma4V2ModelId
+> extends Omit<CommonLoadOptions, 'modelId'> {
   readonly modelId: Id;
   readonly maxLength?: number;
 }
@@ -89,7 +88,7 @@ export type LoadOptions =
   | KananaLoadOptions
   | StrandsQwen35LoadOptions
   | Mapika2bCuratedLoadOptions
-  | (StrandsGemma4V2ModelId extends never ? never : StrandsGemma4V2LoadOptions);
+  | (StrandsGemma4V2FamilyModelId extends never ? never : StrandsGemma4V2LoadOptions<StrandsGemma4V2FamilyModelId>);
 export type * from './mapika2b-types.js';
 
 export interface ModelDescription {
@@ -267,13 +266,13 @@ export type StrandsGemma4V2SystemOneAnswer =
       confidence: number;
     }>;
 
-export interface StrandsGemma4V2SystemOneResult<Id extends StrandsGemma4V2ModelId = StrandsGemma4V2ModelId> {
+export interface StrandsGemma4V2SystemOneResult<Id extends StrandsGemma4V2FamilyModelId = StrandsGemma4V2ModelId> {
   readonly model: Id;
   readonly answers: Readonly<Record<string, StrandsGemma4V2SystemOneAnswer>>;
   readonly usage: Readonly<{input_tokens: number; output_tokens: number}>;
 }
 
-export interface StrandsGemma4V2DecisionModel<Id extends StrandsGemma4V2ModelId = StrandsGemma4V2ModelId> {
+export interface StrandsGemma4V2DecisionModel<Id extends StrandsGemma4V2FamilyModelId = StrandsGemma4V2ModelId> {
   readonly modelId: Id;
   readonly description: ModelDescription;
   systemOne(
@@ -292,14 +291,14 @@ export type LoadedDecisionModel =
   | KananaDecisionModel
   | (StrandsQwen35ModelId extends never ? never : StrandsQwen35DecisionModel)
   | (Mapika2bModelId extends never ? never : Mapika2bDecisionModel<Mapika2bModelId>)
-  | (StrandsGemma4V2ModelId extends never ? never : StrandsGemma4V2DecisionModel);
+  | (StrandsGemma4V2FamilyModelId extends never ? never : StrandsGemma4V2DecisionModel<StrandsGemma4V2FamilyModelId>);
 
 export function listModels(): readonly ModelDescription[];
 export function describeModel(modelId: ModelId): ModelDescription;
 export function loadDecisionModel(options: KananaLoadOptions): Promise<KananaDecisionModel>;
 export function loadDecisionModel(options: StrandsQwen35LoadOptions): Promise<StrandsQwen35DecisionModel>;
 export function loadDecisionModel(options: Mapika2bCuratedLoadOptions): Promise<Mapika2bDecisionModel<Mapika2bModelId>>;
-export function loadDecisionModel<Id extends StrandsGemma4V2ModelId>(
+export function loadDecisionModel<Id extends StrandsGemma4V2FamilyModelId>(
   options: StrandsGemma4V2LoadOptions<Id>
 ): Promise<StrandsGemma4V2DecisionModel<Id>>;
 export function loadDecisionModel(options: LoadOptions): Promise<LoadedDecisionModel>;
