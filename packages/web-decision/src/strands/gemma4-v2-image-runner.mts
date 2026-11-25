@@ -1,5 +1,6 @@
 import type {DLDevice, Instance, Tensor, VirtualMachine} from '../runtime/tvm-types.js';
 import {withGemma4V2Cleanup} from './gemma4-v2-cleanup.mjs';
+import {gemma4V2E2B} from './gemma4-v2-profile.mjs';
 import type {Gemma4V2RunnerInput} from './gemma4-v2-session.mts';
 import type {openPinnedGemma4V2Source} from './gemma4-v2-source.mts';
 import {loadGemma4V2VisionWeights} from './gemma4-v2-vision-bindings.mts';
@@ -58,7 +59,7 @@ export async function createGemma4V2ImageInserter(
         const tensors = [...weights.patch, ...weights.layers.flat(), ...weights.projection];
         for (const tensor of tensors) scoped.moveToParentScope(tensor);
         cachedWeights = tensors;
-        inserter = createGemma4V2ImageInserterWithWeights(runtime, device, vm, weights);
+        inserter = createGemma4V2ImageInserterWithWeights(runtime, device, vm, weights, source.profile?.hiddenWidth);
       }
       return await inserter(word, input, runSignal);
     } finally {
@@ -90,7 +91,8 @@ export function createGemma4V2ImageInserterWithWeights(
   runtime: Instance,
   device: DLDevice,
   vm: VirtualMachine,
-  weights: Gemma4V2VisionWeights
+  weights: Gemma4V2VisionWeights,
+  outputWidth: number = gemma4V2E2B.hiddenWidth
 ) {
   const scoped = runtime as Instance & {moveToParentScope<T extends Tensor>(value: T): T};
   const stage =
@@ -125,8 +127,24 @@ export function createGemma4V2ImageInserterWithWeights(
       runtime.beginScope();
       await withGemma4V2Cleanup(
         async () => {
-          const features = await runGemma4V2VisionTensor(runtime, device, graph, weights, image, runSignal);
-          const next = insertGemma4V2VisionEmbedding(runtime, device, insert, output, features, span.start);
+          const features = await runGemma4V2VisionTensor(
+            runtime,
+            device,
+            graph,
+            weights,
+            image,
+            runSignal,
+            outputWidth
+          );
+          const next = insertGemma4V2VisionEmbedding(
+            runtime,
+            device,
+            insert,
+            output,
+            features,
+            span.start,
+            outputWidth
+          );
           await device.sync();
           runSignal?.throwIfAborted();
           const previous = output;

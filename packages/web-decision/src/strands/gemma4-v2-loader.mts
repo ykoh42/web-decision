@@ -3,25 +3,13 @@ import {parseJson, readVerifiedAsset, waitForAbort, type AssetCache, type AssetF
 import {WebDecisionError} from '../kev.js';
 import {parseSafetensorsHeader} from '../kanana/safetensors.mjs';
 import {openPinnedGemma4V2Source} from './gemma4-v2-source.mjs';
+import {gemma4V2E2B, gemma4V2E4B, type Gemma4V2Profile} from './gemma4-v2-profile.mjs';
 import {createGemma4V2ImagePreparer} from './gemma4-v2-image.mjs';
 import {createGemma4V2OfflinePreparation, pinnedGemma4V2OfflineAssets} from './gemma4-v2-offline.mjs';
 import {createGemma4V2Session, type Gemma4V2OwnedRunner, type Gemma4V2PreparedImage} from './gemma4-v2-session.mjs';
-import {createGemma4V2ScoringKernel, GEMMA4_V2_SCORING_BYTES, GEMMA4_V2_SCORING_SHA256} from './gemma4-v2-scoring.mjs';
+import {createGemma4V2ScoringKernel, gemma4V2ScoringPin} from './gemma4-v2-scoring.mjs';
 
 export const GEMMA4_V2_MODEL = 'strands-decider-e2b-gemma4-v2-2611';
-const PINNED = pinnedGemma4V2OfflineAssets([]);
-const SOURCE_ASSETS = [
-  PINNED.modelConfig,
-  PINNED.decisionConfig,
-  PINNED.processorConfig,
-  PINNED.tokenizer,
-  PINNED.tokenizerConfig,
-  PINNED.readout
-];
-const BASE = PINNED.modelConfig.base;
-const ASSETS: AssetFileManifest = {
-  files: Object.fromEntries(SOURCE_ASSETS.map((asset) => [asset.name, asset.metadata]))
-};
 
 type Source = Awaited<ReturnType<typeof openPinnedGemma4V2Source>>;
 type TokenizerLike = {encode(text: string, options: {add_special_tokens: false}): {ids: number[]}};
@@ -63,7 +51,8 @@ function object(value: unknown, label: string): Record<string, unknown> {
 function settings(
   decision: Record<string, unknown>,
   model: Record<string, unknown>,
-  processor: Record<string, unknown>
+  processor: Record<string, unknown>,
+  profile: Gemma4V2Profile
 ) {
   const text = object(model.text_config, 'text configuration');
   const image = object(processor.image_processor, 'image processor configuration');
@@ -71,8 +60,8 @@ function settings(
     decision.prompt !== 'strands-chat' ||
     decision.attention_mode !== 'prefix_bidir' ||
     decision.pooling !== 'last' ||
-    text.num_hidden_layers !== 35 ||
-    text.hidden_size !== 1536 ||
+    text.num_hidden_layers !== profile.layers ||
+    text.hidden_size !== profile.hiddenWidth ||
     image.patch_size !== 16 ||
     image.pooling_kernel_size !== 3 ||
     image.max_soft_tokens !== 280 ||
@@ -93,7 +82,7 @@ function settings(
   };
 }
 
-function readoutTensor(bytes: ArrayBuffer): Uint8Array {
+function readoutTensor(bytes: ArrayBuffer, width: number): Uint8Array {
   if (bytes.byteLength < 8) throw invalid('Gemma 4 v2 readout is truncated.');
   const size = new DataView(bytes).getBigUint64(0, true);
   if (size > BigInt(bytes.byteLength - 8)) throw invalid('Invalid Gemma 4 v2 readout header.');
@@ -106,7 +95,7 @@ function readoutTensor(bytes: ArrayBuffer): Uint8Array {
     tensor.dtype !== 'BF16' ||
     tensor.shape.length !== 2 ||
     tensor.shape[0] !== 255 ||
-    tensor.shape[1] !== 1536
+    tensor.shape[1] !== width
   )
     throw invalid('Unexpected Gemma 4 v2 readout tensor.');
   return new Uint8Array(bytes.slice(tensor.offset, tensor.offset + tensor.length));
@@ -130,26 +119,52 @@ function validateLoad(options: Gemma4V2LoaderOptions, dependencies: Dependencies
 async function readScoringKernel(
   options: Gemma4V2LoaderOptions,
   dependencies: Dependencies,
-  read: typeof readVerifiedAsset
+  read: typeof readVerifiedAsset,
+  e4b: boolean
 ) {
   const asset = dependencies.scoringAsset;
   if (!asset) return undefined;
-  if (asset.metadata?.bytes !== GEMMA4_V2_SCORING_BYTES || asset.metadata?.sha256 !== GEMMA4_V2_SCORING_SHA256)
+  const pin = gemma4V2ScoringPin(e4b);
+  if (asset.metadata?.bytes !== pin.bytes || asset.metadata?.sha256 !== pin.sha256)
     throw invalid('Gemma 4 v2 scoring asset pin differs.');
   const bytes = await read(asset.base, {files: {[asset.name]: asset.metadata}}, asset.name, {
     cache: options.cache,
     offline: options.offline ?? false,
     signal: options.signal
   });
-  return createGemma4V2ScoringKernel(bytes);
+  return createGemma4V2ScoringKernel(bytes, e4b);
 }
 
 /** Build an internal session using the pinned source and a supplied TVM runner. */
-export async function loadGemma4V2Model(options: Gemma4V2LoaderOptions, dependencies: Dependencies) {
+export function loadGemma4V2Model(options: Gemma4V2LoaderOptions, dependencies: Dependencies) {
+  return loadGemma4V2ProfileModel(options, dependencies, gemma4V2E2B, GEMMA4_V2_MODEL);
+}
+
+export async function loadGemma4V2ProfileModel<ModelName extends string>(
+  options: Gemma4V2LoaderOptions,
+  dependencies: Dependencies,
+  profile: typeof gemma4V2E2B | typeof gemma4V2E4B,
+  modelName: ModelName
+) {
   validateLoad(options, dependencies);
   options.signal?.throwIfAborted();
   const read = dependencies.readAsset ?? readVerifiedAsset;
   const scoringAsset = dependencies.scoringAsset;
+  const e4b = profile === gemma4V2E4B;
+  if (e4b && (!scoringAsset || !dependencies.openSource))
+    throw invalid('E4B requires matched scoring and checkpoint assets.');
+  const pinned = pinnedGemma4V2OfflineAssets([], profile);
+  const files = [
+    pinned.modelConfig,
+    pinned.decisionConfig,
+    pinned.processorConfig,
+    pinned.tokenizer,
+    pinned.tokenizerConfig,
+    pinned.readout
+  ];
+  const sourceAssets: AssetFileManifest = {
+    files: Object.fromEntries(files.map((asset) => [asset.name, asset.metadata]))
+  };
   const readOptions = {
     cache: options.cache,
     offline: options.offline ?? false,
@@ -165,17 +180,18 @@ export async function loadGemma4V2Model(options: Gemma4V2LoaderOptions, dependen
     'readout.safetensors'
   ] as const;
   const [buffers, scoringKernel] = await Promise.all([
-    Promise.all(names.map((name) => read(BASE, ASSETS, name, readOptions))),
-    readScoringKernel(options, dependencies, read)
+    Promise.all(names.map((name) => read(pinned.modelConfig.base, sourceAssets, name, readOptions))),
+    readScoringKernel(options, dependencies, read, e4b)
   ]);
   options.signal?.throwIfAborted();
   const decision = object(parseJson(buffers[1]!, names[1]), 'decision configuration');
   const config = settings(
     decision,
     object(parseJson(buffers[0]!, names[0]), 'model configuration'),
-    object(parseJson(buffers[2]!, names[2]), 'processor configuration')
+    object(parseJson(buffers[2]!, names[2]), 'processor configuration'),
+    profile
   );
-  if (scoringKernel && (config.temperature !== 1.5456 || config.softcap !== 30))
+  if (scoringKernel && (config.temperature !== scoringKernel.temperature || config.softcap !== 30))
     throw invalid('Gemma 4 v2 scoring asset does not match its decision configuration.');
   const tokenizerData = object(parseJson(buffers[3]!, names[3]), 'tokenizer');
   if (!Array.isArray(tokenizerData.added_tokens)) throw invalid('Invalid Gemma 4 v2 tokenizer tokens.');
@@ -188,7 +204,7 @@ export async function loadGemma4V2Model(options: Gemma4V2LoaderOptions, dependen
     safeTokenizer,
     tokenizerConfig
   );
-  const readout = readoutTensor(buffers[5]!);
+  const readout = readoutTensor(buffers[5]!, profile.hiddenWidth);
   const openSource = dependencies.openSource ?? openPinnedGemma4V2Source;
   const source = await waitForAbort(
     () =>
@@ -208,7 +224,7 @@ export async function loadGemma4V2Model(options: Gemma4V2LoaderOptions, dependen
       offlinePreparation = createGemma4V2OfflinePreparation(
         source,
         options.cache,
-        pinnedGemma4V2OfflineAssets([...dependencies.graphAssets, ...(scoringAsset ? [scoringAsset] : [])]),
+        pinnedGemma4V2OfflineAssets([...dependencies.graphAssets, ...(scoringAsset ? [scoringAsset] : [])], profile),
         imagePreparer,
         options.offline ?? false
       );
@@ -234,7 +250,7 @@ export async function loadGemma4V2Model(options: Gemma4V2LoaderOptions, dependen
     const session = createGemma4V2Session({
       tokenizer,
       prepareImage: dependencies.prepareImage ?? imagePreparer!.prepareImage,
-      modelName: GEMMA4_V2_MODEL,
+      modelName,
       ...config,
       ...(scoringKernel === undefined ? {} : {scoringKernel}),
       ...(options.maxLength === undefined ? {} : {maxLength: options.maxLength}),
@@ -254,7 +270,7 @@ export async function loadGemma4V2Model(options: Gemma4V2LoaderOptions, dependen
     });
     let closed = false;
     return {
-      modelId: GEMMA4_V2_MODEL,
+      modelId: modelName,
       ...session,
       dispose() {
         closed = true;

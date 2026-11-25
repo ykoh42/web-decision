@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {loadGemma4V2Model, GEMMA4_V2_MODEL, type Gemma4V2RunnerFactory} from '../src/strands/gemma4-v2-loader.mjs';
+import {
+  loadGemma4V2Model,
+  loadGemma4V2ProfileModel,
+  GEMMA4_V2_MODEL,
+  type Gemma4V2RunnerFactory
+} from '../src/strands/gemma4-v2-loader.mjs';
 import type {Gemma4V2OwnedRunner} from '../src/strands/gemma4-v2-session.mjs';
 import type {openPinnedGemma4V2Source} from '../src/strands/gemma4-v2-source.mjs';
 import type {readVerifiedAsset} from '../src/assets.js';
-import {GEMMA4_V2_SCORING_BYTES, GEMMA4_V2_SCORING_SHA256} from '../src/strands/gemma4-v2-scoring.mjs';
+import {
+  GEMMA4_V2_SCORING_BYTES,
+  GEMMA4_V2_SCORING_SHA256,
+  gemma4V2ScoringPin
+} from '../src/strands/gemma4-v2-scoring.mjs';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {resolve} from 'node:path';
+import {gemma4V2E4B} from '../src/strands/gemma4-v2-profile.mjs';
 
 type Source = Awaited<ReturnType<typeof openPinnedGemma4V2Source>>;
 const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).buffer;
@@ -465,4 +477,66 @@ test('verified scoring asset reaches the session and rejects the wrong pin', asy
     );
   }
   assert.equal(opened, 1);
+});
+
+test('loads exact E4B small assets with model-specific readout and scoring pins', async (t) => {
+  const root = process.env.WEB_DECISION_E4B_SMALL_ASSETS;
+  if (!root) return t.skip('Opt in with verified official E4B small assets');
+  const score = gemma4V2ScoringPin(true);
+  const asset = {base: new URL('https://example.test/'), name: 'scoring-e4b.bin', metadata: score};
+  const readAsset: typeof readVerifiedAsset = async (base, manifest, name) => {
+    if (name !== asset.name)
+      assert.equal(
+        base.toString(),
+        `https://huggingface.co/${gemma4V2E4B.repository}/resolve/${gemma4V2E4B.revision}/`
+      );
+    const bytes = readFileSync(resolve(root, name));
+    assert.deepEqual(
+      {bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')},
+      {bytes: manifest.files[name]!.bytes, sha256: manifest.files[name]!.sha256}
+    );
+    return Uint8Array.from(bytes).buffer;
+  };
+  let calls = 0;
+  let released = false;
+  const owned: Gemma4V2OwnedRunner = {
+    async run(input) {
+      calls++;
+      assert.ok(input.stateIds.length > 0);
+      return [0, 1];
+    },
+    releaseCachedMemory() {},
+    dispose() {
+      released = true;
+    }
+  };
+  const options = {
+    async createRunner({readout}: Parameters<Gemma4V2RunnerFactory>[0]) {
+      assert.equal(readout.byteLength, 255 * 2560 * 2);
+      return owned;
+    },
+    readAsset,
+    scoringAsset: asset,
+    openSource: async () => ({dispose() {}}) as Source
+  };
+  const name = 'strands-decider-e4b-gemma4-v2-2611';
+  const model = await loadGemma4V2ProfileModel({}, options, gemma4V2E4B, name);
+  try {
+    assert.equal(model.modelId, name);
+    const answer = await model.systemOne({state: 'State', questions: {ready: {type: 'noul', instructions: 'Ready?'}}});
+    assert.equal(answer.answers.ready!.type, 'noul');
+    assert.equal(calls, 1);
+  } finally {
+    await model.dispose();
+  }
+  assert.equal(released, true);
+  await assert.rejects(
+    loadGemma4V2ProfileModel(
+      {},
+      {...options, scoringAsset: {...asset, metadata: gemma4V2ScoringPin(false)}},
+      gemma4V2E4B,
+      name
+    ),
+    /scoring asset pin/
+  );
 });

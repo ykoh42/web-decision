@@ -3,7 +3,7 @@ import {waitForAbort} from '../abort.js';
 import type {ModelProgress} from '../curated/types.js';
 import {WebDecisionError} from '../kev.js';
 import {createOfflinePreparation} from '../mapika2b/offline-preparation.mjs';
-import {GEMMA4_V2_REPOSITORY, GEMMA4_V2_REVISION} from './gemma4-v2-source.mjs';
+import {gemma4V2E2B, gemma4V2E4B, type Gemma4V2Profile} from './gemma4-v2-profile.mjs';
 
 type Asset = Readonly<{base: URL; name: string; metadata: AssetFileMetadata}>;
 export type Gemma4V2OfflineAssets = Readonly<{
@@ -29,8 +29,12 @@ type ImagePreparation = Readonly<{
 }>;
 
 /** Bind source assets to the immutable checkpoint; graph pins come from the verified build. */
-export function pinnedGemma4V2OfflineAssets(artifacts: readonly Asset[]): Gemma4V2OfflineAssets {
-  const base = new URL(`https://huggingface.co/${GEMMA4_V2_REPOSITORY}/resolve/${GEMMA4_V2_REVISION}/`);
+export function pinnedGemma4V2OfflineAssets(
+  artifacts: readonly Asset[],
+  profile: Gemma4V2Profile = gemma4V2E2B
+): Gemma4V2OfflineAssets {
+  const base = new URL(`https://huggingface.co/${profile.repository}/resolve/${profile.revision}/`);
+  const e4b = profile === gemma4V2E4B;
   return {
     tokenizer: {
       base,
@@ -45,17 +49,23 @@ export function pinnedGemma4V2OfflineAssets(artifacts: readonly Asset[]): Gemma4
     readout: {
       base,
       name: 'readout.safetensors',
-      metadata: {bytes: 783472, sha256: '37b3f1c4670f1afb78007624e3ec2a2f55503d9b78602216e2f29a4cfb5111f6'}
+      metadata: e4b
+        ? {bytes: 1305712, sha256: '9e811750f3561cd607ba1fad78ab2ad2f29f8b43a527f07f4e8554f367af6e5c'}
+        : {bytes: 783472, sha256: '37b3f1c4670f1afb78007624e3ec2a2f55503d9b78602216e2f29a4cfb5111f6'}
     },
     modelConfig: {
       base,
       name: 'config.json',
-      metadata: {bytes: 4954, sha256: '1b28f3d2c3100f6c594754b81107428bd7b822a7f48272ca681dae9d2ec38330'}
+      metadata: e4b
+        ? {bytes: 5145, sha256: '33b10c02df3c2e8536cf323d29d53262aaa2f4d11dbe19bc729373fbe90295d4'}
+        : {bytes: 4954, sha256: '1b28f3d2c3100f6c594754b81107428bd7b822a7f48272ca681dae9d2ec38330'}
     },
     decisionConfig: {
       base,
       name: 'decision_config.json',
-      metadata: {bytes: 5746, sha256: '3eafa83fff4e497b4283ef684e59b6928011584901ae2b273c78ccf975b59b00'}
+      metadata: e4b
+        ? {bytes: 5746, sha256: '44f871a947f1b891b286c936e3bdb913786f380a840bba27102c627f69162a73'}
+        : {bytes: 5746, sha256: '3eafa83fff4e497b4283ef684e59b6928011584901ae2b273c78ccf975b59b00'}
     },
     processorConfig: {
       base,

@@ -15,6 +15,8 @@ from pathlib import Path
 import numpy as np
 
 EXPECTED = "8976812e52bc591dee1a1b891d427b16eb0bf641ea61299a518276d35e6da3ad"
+E4B_CONFIG = "44f871a947f1b891b286c936e3bdb913786f380a840bba27102c627f69162a73"
+E4B_EXPECTED = "8b83f86360da8d21ad9ebbfa993d6cab4f0d6280a606947b1fc1f9cdffe3760d"
 
 
 def read_exact(stream, count):
@@ -29,12 +31,16 @@ def read_exact(stream, count):
 
 
 def generate(config_path, output_path):
-    config = json.loads(config_path.read_text())
+    raw = config_path.read_bytes()
+    config = json.loads(raw)
+    e4b = hashlib.sha256(raw).hexdigest() == E4B_CONFIG
+    temperature = 1.4052 if e4b else 1.5456
+    expected = E4B_EXPECTED if e4b else EXPECTED
     if (
         sys.platform != "darwin"
         or platform.machine() != "arm64"
         or np.__version__ != "2.4.6"
-        or config["temperature"] != 1.5456
+        or config["temperature"] != temperature
         or config["final_logit_softcapping"] != 30
     ):
         raise RuntimeError(
@@ -45,7 +51,7 @@ def generate(config_path, output_path):
         scores = (
             np.tanh(bits.view(np.float32) / np.float32(30))
             * np.float32(30)
-            / np.float32(1.5456)
+            / np.float32(temperature)
         )
     unique = np.unique(scores[np.isfinite(scores)])
     unique.sort()
@@ -74,7 +80,7 @@ def generate(config_path, output_path):
     table = np.column_stack((keys, values)).astype("<u4")
     result = scores.astype("<f4").tobytes() + table.tobytes()
     digest = hashlib.sha256(result).hexdigest()
-    if digest != EXPECTED:
+    if digest != expected:
         raise RuntimeError(f"Reference differs from the pinned asset: {digest}")
     output_path.write_bytes(result)
     print(
