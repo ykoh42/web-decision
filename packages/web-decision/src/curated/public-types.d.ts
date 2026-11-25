@@ -74,9 +74,15 @@ export type StrandsQwen35ModelId = Extract<ModelId, 'strands-decider-2b-qwen3.5-
 export type StrandsQwen35LoadOptions = StrandsQwen35CandidateLoadOptions & Readonly<{modelId: StrandsQwen35ModelId}>;
 export type Mapika2bModelId = Extract<ModelId, 'mapika-decider-2b-v12'>;
 export type Mapika2bCuratedLoadOptions = Mapika2bLoadOptions & Readonly<{modelId: Mapika2bModelId}>;
-export type StrandsGemma4V2ModelId = Extract<ModelId, 'strands-decider-e2b-gemma4-v2-2611'>;
-export interface StrandsGemma4V2LoadOptions extends Omit<CommonLoadOptions, 'modelId'> {
-  readonly modelId: StrandsGemma4V2ModelId;
+export type StrandsGemma4V2ModelId = Extract<
+  ModelId,
+  'strands-decider-e2b-gemma4-v2-2611' | 'strands-decider-e4b-gemma4-v2-2611'
+>;
+export interface StrandsGemma4V2LoadOptions<Id extends StrandsGemma4V2ModelId = StrandsGemma4V2ModelId> extends Omit<
+  CommonLoadOptions,
+  'modelId'
+> {
+  readonly modelId: Id;
   readonly maxLength?: number;
 }
 export type LoadOptions =
@@ -261,21 +267,21 @@ export type StrandsGemma4V2SystemOneAnswer =
       confidence: number;
     }>;
 
-export interface StrandsGemma4V2SystemOneResult {
-  readonly model: StrandsGemma4V2ModelId;
+export interface StrandsGemma4V2SystemOneResult<Id extends StrandsGemma4V2ModelId = StrandsGemma4V2ModelId> {
+  readonly model: Id;
   readonly answers: Readonly<Record<string, StrandsGemma4V2SystemOneAnswer>>;
   readonly usage: Readonly<{input_tokens: number; output_tokens: number}>;
 }
 
-export interface StrandsGemma4V2DecisionModel {
-  readonly modelId: StrandsGemma4V2ModelId;
+export interface StrandsGemma4V2DecisionModel<Id extends StrandsGemma4V2ModelId = StrandsGemma4V2ModelId> {
+  readonly modelId: Id;
   readonly description: ModelDescription;
   systemOne(
     request: StrandsGemma4V2SystemOneRequest,
     options?: StrandsGemma4V2SystemOneOptions | null
-  ): Promise<StrandsGemma4V2SystemOneResult>;
+  ): Promise<StrandsGemma4V2SystemOneResult<Id>>;
   releaseCachedMemory(): Promise<void>;
-  /** Verify all cached weights, fetching missing or corrupt ranges only when online. This can read about 9.6 GB. */
+  /** Verify all cached weights, fetching missing or corrupt ranges only when online. */
   prepareOffline(options?: {signal?: AbortSignal; onProgress?: (progress: ModelProgress) => void}): Promise<void>;
   /** Check pinned static assets and weight presence without rehashing the full weight cache. */
   isOfflineReady(signal?: AbortSignal | null): Promise<boolean>;
@@ -293,7 +299,9 @@ export function describeModel(modelId: ModelId): ModelDescription;
 export function loadDecisionModel(options: KananaLoadOptions): Promise<KananaDecisionModel>;
 export function loadDecisionModel(options: StrandsQwen35LoadOptions): Promise<StrandsQwen35DecisionModel>;
 export function loadDecisionModel(options: Mapika2bCuratedLoadOptions): Promise<Mapika2bDecisionModel<Mapika2bModelId>>;
-export function loadDecisionModel(options: StrandsGemma4V2LoadOptions): Promise<StrandsGemma4V2DecisionModel>;
+export function loadDecisionModel<Id extends StrandsGemma4V2ModelId>(
+  options: StrandsGemma4V2LoadOptions<Id>
+): Promise<StrandsGemma4V2DecisionModel<Id>>;
 export function loadDecisionModel(options: LoadOptions): Promise<LoadedDecisionModel>;
 export function loadDecisionModel(options: CommonLoadOptions): Promise<LoadedDecisionModel>;
 export function clearModelCache(): Promise<boolean>;

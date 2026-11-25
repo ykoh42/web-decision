@@ -24,6 +24,7 @@ export interface Gemma4V2RunnerFactoryOptions {
   /** Internal: supplied only when assets.wasm contains the matching verified graphs. */
   readonly splitExecution?: Gemma4V2SplitExecution;
   readonly bindings?: Parameters<typeof createGemma4V2Runner>[0]['bindings'];
+  readonly requireHardwareAdapter?: true;
   readonly createImageInserter: (
     input: Readonly<{
       runtime: Instance;
@@ -63,6 +64,11 @@ export function createGemma4V2RunnerFactory(options: Gemma4V2RunnerFactoryOption
     const adapter = await gpuApi.requestAdapter({powerPreference: 'high-performance'});
     signal?.throwIfAborted();
     if (!adapter) throw new WebDecisionError('UNSUPPORTED_ENVIRONMENT', 'No WebGPU adapter is available.');
+    if (
+      options.requireHardwareAdapter &&
+      (adapter.info?.isFallbackAdapter || Reflect.get(adapter, 'isFallbackAdapter') === true)
+    )
+      throw new WebDecisionError('UNSUPPORTED_ENVIRONMENT', 'This Gemma 4 v2 model requires hardware WebGPU.');
     const limits = adapter.limits;
     const device = await adapter.requestDevice({
       requiredLimits: {

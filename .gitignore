@@ -37,6 +37,7 @@ id_ed25519*
 !packages/web-decision/assets/strands-gemma4-v2/local.bin
 !packages/web-decision/assets/strands-gemma4-v2/global.bin
 !packages/web-decision/assets/strands-gemma4-v2/scoring.bin
+!packages/web-decision/assets/strands-gemma4-v2-e4b/scoring-e4b.bin
 **/*.safetensors
 **/*.gguf
 **/*.pth

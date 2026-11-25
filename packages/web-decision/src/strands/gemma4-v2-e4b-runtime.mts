@@ -58,7 +58,7 @@ function requiredFile(manifest: AssetFileManifest, name: string) {
   return file;
 }
 
-/** Private deployment path. Catalog admission requires separate exact-model execution evidence. */
+/** Bind a deployment to its pinned artifact set. */
 export function loadGemma4V2E4BRuntime(options: Gemma4V2LoaderOptions, packageAssets: Gemma4V2E4BPackage) {
   return openGemma4V2E4BPackage(options, packageAssets);
 }
@@ -130,6 +130,7 @@ export async function openGemma4V2E4BPackage(
     createGemma4V2RunnerFactory({
       assets,
       bindings,
+      requireHardwareAdapter: true,
       splitExecution: {graphs: queryTiledSplitGraphs(gemma4V2E4B), chunkTokens: 256},
       createImageInserter: ({runtime, device, vm, source, signal}) =>
         createGemma4V2ImageInserter(runtime, device, vm, source, signal, (rt, gpu, reader, abort) =>
