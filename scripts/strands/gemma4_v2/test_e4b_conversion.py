@@ -1,18 +1,24 @@
 """Compile the E4B-shaped TVM components without a WebGPU device."""
 
+import json
 import os
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import torch
 import transformers
 import tvm
+from build_e4b_artifacts import stage_assets
 from concat_ir import build as build_concat
 from decoder_family_ir import load_layer
 from image_embedding_ir import build_image_embedding_ir
 from model_partition import partition_model
 from per_layer_ir import build_per_layer_ir
+from prepare_e4b_source import FILE_PINS
 from query_attention_tir import make_parallel_gpu_prim_func
 from query_families import build_kv, build_query, query_attention
 from readout_ir import build as build_readout
@@ -150,6 +156,46 @@ class E4BConversionTest(unittest.TestCase):
         )
         reference = (hidden.double() @ weights.double().T).float().to(torch.bfloat16)
         np.testing.assert_array_equal(output.numpy(), reference.float().numpy())
+
+    def test_package_retains_the_full_checkpoint_byte_count(self):
+        expected_bytes, expected_digest = FILE_PINS["model.safetensors"]
+        subset_receipt = {"subset": {"bytes": 1190841216, "sha256": "1" * 64}}
+        rope = SimpleNamespace(
+            sliding_attention_inv_freq=torch.zeros(128),
+            full_attention_inv_freq=torch.zeros(256),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            staging = root / "staging"
+            staging.mkdir()
+            (staging / "graph.wasm").write_bytes(b"graph fixture")
+            for name in ("LICENSE", "NOTICE", "scoring.bin"):
+                (root / name).write_text(name)
+            with (
+                patch(
+                    "build_e4b_artifacts.transformers.AutoConfig.from_pretrained",
+                    return_value=SimpleNamespace(text_config=None),
+                ),
+                patch(
+                    "build_e4b_artifacts.Gemma4TextRotaryEmbedding", return_value=rope
+                ),
+            ):
+                stage_assets(
+                    staging,
+                    {"bytes": expected_bytes, "sha256": expected_digest},
+                    [],
+                    {},
+                    root,
+                    root / "scoring.bin",
+                    subset_receipt,
+                )
+            package = json.loads((staging / "gemma4-v2-e4b.json").read_text())
+            self.assertEqual(
+                package["checkpointVerification"],
+                {"method": "complete-sha256", "bytes": expected_bytes},
+            )
+            self.assertEqual(package["checkpointSha256"], expected_digest)
+            self.assertEqual(package["conversionSubset"], subset_receipt)
 
 
 @unittest.skipUnless(BASE, "Opt in with the cached Google E4B base checkpoint")

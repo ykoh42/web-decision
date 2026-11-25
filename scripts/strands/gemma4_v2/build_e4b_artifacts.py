@@ -216,8 +216,11 @@ def compile_model(modules, host):
 
 
 def stage_assets(staging, inventory, decoder, vision, checkpoint, scoring, subset=None):
-    length, digest = FILE_PINS["model.safetensors"]
-    if (inventory["bytes"], inventory["sha256"]) != (length, digest):
+    checkpoint_bytes, checkpoint_digest = FILE_PINS["model.safetensors"]
+    if (inventory["bytes"], inventory["sha256"]) != (
+        checkpoint_bytes,
+        checkpoint_digest,
+    ):
         raise ValueError(
             "Cannot stage E4B artifacts without the complete pinned checkpoint"
         )
@@ -268,8 +271,11 @@ def stage_assets(staging, inventory, decoder, vision, checkpoint, scoring, subse
         dict(
             format="web-decision-gemma4-e4b-v2-development-v1",
             **lineage,
-            checkpointSha256=digest,
-            checkpointVerification={"method": "complete-sha256", "bytes": length},
+            checkpointSha256=checkpoint_digest,
+            checkpointVerification={
+                "method": "complete-sha256",
+                "bytes": checkpoint_bytes,
+            },
             **({"conversionSubset": subset} if subset is not None else {}),
             files=files,
         ),
