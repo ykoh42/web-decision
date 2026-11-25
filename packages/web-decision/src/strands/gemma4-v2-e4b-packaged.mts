@@ -1,8 +1,6 @@
 import manifestUrl from '../../assets/strands-gemma4-v2-e4b/gemma4-v2-e4b.json?url&no-inline';
 import decoderUrl from '../../assets/strands-gemma4-v2-e4b/decoder-bindings.json?url&no-inline';
 import graphUrl from '../../assets/strands-gemma4-v2-e4b/graph.wasm?url&no-inline';
-import globalUrl from '../../assets/strands-gemma4-v2-e4b/rope-global.f32?url&no-inline';
-import localUrl from '../../assets/strands-gemma4-v2-e4b/rope-local.f32?url&no-inline';
 import scoringUrl from '../../assets/strands-gemma4-v2-e4b/scoring-e4b.bin?url&no-inline';
 import inventoryUrl from '../../assets/strands-gemma4-v2-e4b/source-inventory.json?url&no-inline';
 import visionUrl from '../../assets/strands-gemma4-v2-e4b/vision-bindings.json?url&no-inline';
@@ -13,8 +11,6 @@ import type {Gemma4V2LoaderOptions} from './gemma4-v2-loader.mjs';
 const emittedAssets = {
   'decoder-bindings.json': decoderUrl,
   'graph.wasm': graphUrl,
-  'rope-global.f32': globalUrl,
-  'rope-local.f32': localUrl,
   'scoring-e4b.bin': scoringUrl,
   'source-inventory.json': inventoryUrl,
   'vision-bindings.json': visionUrl,

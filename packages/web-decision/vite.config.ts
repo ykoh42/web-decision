@@ -69,6 +69,18 @@ export default defineConfig({
         assertPinnedWebgpuHash(createHash('sha256').update(readFileSync(path)).digest('hex'));
       }
     },
+    {
+      name: 'emit-e4b-rotary-assets',
+      buildStart() {
+        if (!(APPROVED_MODEL_IDS as readonly string[]).includes('strands-decider-e4b-gemma4-v2-2611')) return;
+        // E2B and E4B have identical rotary bytes. Explicit filenames preserve the
+        // independently pinned E4B deployment paths when Rolldown deduplicates URL imports.
+        for (const name of ['rope-global.f32', 'rope-local.f32']) {
+          const source = new URL('./assets/strands-gemma4-v2-e4b/' + name, import.meta.url);
+          this.emitFile({type: 'asset', fileName: 'gemma4-e4b-v2/' + name, source: readFileSync(source)});
+        }
+      }
+    },
     createTvmSourceMarkerPlugin()
   ],
   resolve: {alias: [{find: 'ws', replacement: fileURLToPath(new URL('./src/browser-only-ws.ts', import.meta.url))}]},

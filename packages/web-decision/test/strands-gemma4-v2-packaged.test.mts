@@ -8,6 +8,7 @@ import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'vite';
 import manifest from '../assets/strands-gemma4-v2/manifest.json' with {type: 'json'};
+import e4bManifest from '../assets/strands-gemma4-v2-e4b/manifest.json' with {type: 'json'};
 
 type Resolve = (specifier: string, context: Record<string, unknown>) => {url: string; [key: string]: unknown};
 type RegisterHooks = (options: {
@@ -42,6 +43,12 @@ test('the dormant packaged runtime binds the four emitted assets to their pinned
       const bytes = await readFile(fileURLToPath(new URL(name, base)));
       assert.equal(bytes.length, metadata.bytes);
       assert.equal(createHash('sha256').update(bytes).digest('hex'), metadata.sha256);
+    }
+    // The two model packages share the bytes but use different immutable filenames.
+    for (const name of ['rope-local.f32', 'rope-global.f32'] as const) {
+      const bytes = await readFile(join(outDir, 'gemma4-e4b-v2', name));
+      assert.equal(bytes.length, e4bManifest.files[name].bytes);
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), e4bManifest.files[name].sha256);
     }
   } finally {
     await rm(outDir, {recursive: true, force: true});
