@@ -20,6 +20,7 @@ from decoder_family_ir import load_layer
 from image_embedding_ir import build_image_embedding_ir
 from model_partition import partition_model
 from per_layer_ir import build_per_layer_ir
+from prepare_e4b_conversion_subset import open_verified_subset
 from prepare_e4b_source import FILE_PINS, REPOSITORY, REVISION, prepare
 from query_families import (
     SHARED_PACKED,
@@ -214,7 +215,7 @@ def compile_model(modules, host):
         return relax.build(linked, target=target, relax_pipeline=pipeline)
 
 
-def stage_assets(staging, inventory, decoder, vision, checkpoint, scoring):
+def stage_assets(staging, inventory, decoder, vision, checkpoint, scoring, subset=None):
     length, digest = FILE_PINS["model.safetensors"]
     if (inventory["bytes"], inventory["sha256"]) != (length, digest):
         raise ValueError(
@@ -269,6 +270,7 @@ def stage_assets(staging, inventory, decoder, vision, checkpoint, scoring):
             **lineage,
             checkpointSha256=digest,
             checkpointVerification={"method": "complete-sha256", "bytes": length},
+            **({"conversionSubset": subset} if subset is not None else {}),
             files=files,
         ),
     )
@@ -289,7 +291,16 @@ def build(args):
 
     verify_tvm_checkout(args.tvm_source)
     verify_emsdk_checkout(args.emsdk)
-    inventory = prepare(args.checkpoint)
+    inventory, subset = (
+        open_verified_subset(
+            args.checkpoint,
+            args.source_inventory,
+            args.inventory_sha256,
+            args.subset_receipt_sha256,
+        )
+        if args.source_inventory is not None
+        else (prepare(args.checkpoint), None)
+    )
     modules, decoder, vision = make_modules(args.checkpoint, inventory)
     executable = compile_model(
         modules, {"kind": "llvm", "mtriple": "wasm32-unknown-unknown-wasm"}
@@ -299,7 +310,7 @@ def build(args):
         staging.mkdir()
         export_tvmjs(executable, staging / "graph.wasm", args.emsdk, args.tvm_source)
         identity = stage_assets(
-            staging, inventory, decoder, vision, args.checkpoint, args.scoring
+            staging, inventory, decoder, vision, args.checkpoint, args.scoring, subset
         )
         verify_tvm_checkout(args.tvm_source)
         staging.rename(args.output)
@@ -310,9 +321,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "scoring", "tvm-source", "emsdk", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--source-inventory", type=Path)
+    parser.add_argument("--inventory-sha256")
+    parser.add_argument("--subset-receipt-sha256")
     args = parser.parse_args()
-    for name in vars(args):
-        setattr(args, name, getattr(args, name).expanduser().resolve())
+    supplied = (
+        args.source_inventory,
+        args.inventory_sha256,
+        args.subset_receipt_sha256,
+    )
+    if any(supplied) and not all(supplied):
+        parser.error("Provide all three verified subset provenance arguments together")
+    for name, value in vars(args).items():
+        if isinstance(value, Path):
+            setattr(args, name, value.expanduser().resolve())
     if not (args.checkpoint / "model.safetensors").is_file():
         parser.error("The complete pinned Strands E4B v2 model.safetensors is required")
     if args.output.exists() or not args.output.parent.is_dir():
