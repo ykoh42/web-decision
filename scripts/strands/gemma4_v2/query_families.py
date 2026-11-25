@@ -53,6 +53,9 @@ def query_attention(
     allowed = valid[0][None, :].bool() & (
         (qp[:, None] >= split_and_start[0]) | (kp[None, :] < split_and_start[0])
     )
+    groups = query.shape[2] // key.shape[1]
+    key = key.repeat_interleave(groups, dim=1)
+    value = value.repeat_interleave(groups, dim=1)
     scores = query.transpose(1, 2) @ key.transpose(-1, -2)
     weights = torch.softmax(scores.masked_fill(~allowed, -1e30), dim=-1)
     weights = torch.where(allowed.any(dim=-1)[:, None], weights, 0)
@@ -92,10 +95,11 @@ class KvPart(torch.nn.Module):
         self.v_norm = block.self_attn.v_norm
         self.input_layernorm = block.input_layernorm
         self.width = block.self_attn.head_dim
+        self.kv_heads = self.k_proj.out_features // self.width
 
     def forward(self, hidden, cosine, sine):
         normalized = self.input_layernorm(hidden)
-        shape = (1, hidden.shape[1], 1, self.width)
+        shape = (1, hidden.shape[1], self.kv_heads, self.width)
         k = self.k_proj(normalized).reshape(shape)
         v = self.v_proj(normalized).reshape(shape) if self.v_proj is not None else k
         key = apply_rotary_pos_emb(self.k_norm(k), cosine, sine, unsqueeze_dim=2)
@@ -113,6 +117,7 @@ def convert_attention(node, importer):
             None,
             max_shared_storage_bytes=16384,
             separate_query_rows=True,
+            kv_heads=int(key.ty.shape.values[1]),
         ).with_attr("tirx.is_scheduled", True),
         "prefix_attention",
     )
@@ -143,20 +148,22 @@ def import_part(part, args, dynamic, names, converters=None):
 
 
 def build_query(block, width):
+    hidden_width = block.input_layernorm.weight.shape[0]
+    kv_heads = 8 // block.self_attn.num_key_value_groups
     rows = torch.export.Dim("query_rows", min=1, max=256)
     keys = torch.export.Dim("key_rows", min=2)
     return import_part(
         QueryPart(block),
         (
-            torch.zeros((1, 3, 1536)),
+            torch.zeros((1, 3, hidden_width)),
             torch.ones((1, 3, width)),
             torch.zeros((1, 3, width)),
             torch.ones((1, 9), dtype=torch.int32),
             torch.tensor([4, 0], dtype=torch.int32),
-            torch.zeros((1, 1, 9, width)),
-            torch.zeros((1, 1, 9, width)),
-            torch.empty((1536, 8 * width)),
-            torch.empty((8 * width, 1536)),
+            torch.zeros((1, kv_heads, 9, width)),
+            torch.zeros((1, kv_heads, 9, width)),
+            torch.empty((hidden_width, 8 * width)),
+            torch.empty((8 * width, hidden_width)),
         ),
         (
             {1: rows},
@@ -175,11 +182,12 @@ def build_query(block, width):
 
 
 def build_kv(block, width):
+    hidden_width = block.input_layernorm.weight.shape[0]
     keys = torch.export.Dim("key_rows", min=2)
     return import_part(
         KvPart(block),
         (
-            torch.zeros((1, 9, 1536)),
+            torch.zeros((1, 9, hidden_width)),
             torch.ones((1, 9, width)),
             torch.zeros((1, 9, width)),
         ),

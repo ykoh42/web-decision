@@ -5,7 +5,6 @@ from tvm.script import tirx as T
 
 BATCH_SIZE = 1
 QUERY_HEADS = 8
-KEY_VALUE_HEADS = 1
 M4_WEBGPU_SHARED_BYTES = 32768
 WEBGPU_MAX_WORKGROUP_INVOCATIONS = 256
 NEGATIVE_SCORE_SENTINEL = -1.0e30
@@ -231,6 +230,7 @@ def compute_dot(
     key_position: T.int32,
     position: T.int32,
     head: T.int32,
+    kv_head: T.int32,
     feature_index: T.int32,
     feature_lanes: T.int32,
     features_per_lane: T.int32,
@@ -249,7 +249,7 @@ def compute_dot(
             ) * T.cast(
                 key[
                     0,
-                    0,
+                    kv_head,
                     key_position,
                     feature,
                 ],
@@ -303,6 +303,7 @@ def process_tile(
     features_per_lane: T.int32,
     first_key_tile: T.int32,
     head: T.int32,
+    kv_head: T.int32,
     key_index: T.int32,
     key_tile_offset: T.int32,
     key_tile_size: T.int32,
@@ -331,6 +332,7 @@ def process_tile(
         key_position,
         position,
         head,
+        kv_head,
         feature_index,
         feature_lanes,
         features_per_lane,
@@ -418,7 +420,7 @@ def process_tile(
             * T.cast(
                 value[
                     0,
-                    0,
+                    kv_head,
                     key_position,
                     feature,
                 ],
@@ -484,6 +486,7 @@ def attention_body(
     feature_lanes: T.int32,
     features_per_lane: T.int32,
     head_dim: T.int32,
+    kv_heads: T.int32,
     use_ping_pong: T.bool,
 ):
     head = T.axis.spatial(QUERY_HEADS, head_chunk % QUERY_HEADS)
@@ -518,8 +521,8 @@ def attention_body(
     if use_ping_pong:
         T.reads(
             query[0, position, head, 0:head_dim],
-            key[0, 0, 0:sequence, 0:head_dim],
-            value[0, 0, 0:sequence, 0:head_dim],
+            key[0, head // (QUERY_HEADS // kv_heads), 0:sequence, 0:head_dim],
+            value[0, head // (QUERY_HEADS // kv_heads), 0:sequence, 0:head_dim],
             valid[0, 0:sequence],
             split[0 : 2 if separate_query_rows else 1],
             workgroup_tile[0:key_tile_size, 0:head_dim],
@@ -528,8 +531,8 @@ def attention_body(
     else:
         T.reads(
             query[0, position, head, 0:head_dim],
-            key[0, 0, 0:sequence, 0:head_dim],
-            value[0, 0, 0:sequence, 0:head_dim],
+            key[0, head // (QUERY_HEADS // kv_heads), 0:sequence, 0:head_dim],
+            value[0, head // (QUERY_HEADS // kv_heads), 0:sequence, 0:head_dim],
             valid[0, 0:sequence],
             split[0 : 2 if separate_query_rows else 1],
             workgroup_tile[0:key_tile_size, 0:head_dim],
@@ -598,6 +601,7 @@ def attention_body(
                 features_per_lane,
                 first_key_tile,
                 head,
+                head // (QUERY_HEADS // kv_heads),
                 key_index,
                 key_tile_offset,
                 key_tile_size,
@@ -628,6 +632,7 @@ def attention_body(
                 features_per_lane,
                 first_key_tile,
                 head,
+                head // (QUERY_HEADS // kv_heads),
                 key_index,
                 key_tile_offset,
                 key_tile_size,
@@ -699,6 +704,7 @@ def make_parallel_gpu_prim_func(
     use_ping_pong: bool = False,
     query_tile_size: int = 32768,
     separate_query_rows: bool = False,
+    kv_heads: int = 1,
 ):
     """Return a tiled attention kernel sized to the requested WebGPU limits.
 
@@ -710,6 +716,8 @@ def make_parallel_gpu_prim_func(
     With separate query rows, split contains [prefix_length, query_start].
     Query and output rows use chunk-local indices; keys use full sequence indices.
     """
+    if kv_heads < 1 or QUERY_HEADS % kv_heads:
+        raise ValueError("KV heads must evenly divide the query heads.")
     feature_lanes, key_tile_size, features_per_lane, window = attention_config(
         head_dim,
         sliding_window,
@@ -741,12 +749,12 @@ def make_parallel_gpu_prim_func(
             )
             key = T.match_buffer(
                 key_handle,
-                (BATCH_SIZE, KEY_VALUE_HEADS, sequence, head_dim),
+                (BATCH_SIZE, kv_heads, sequence, head_dim),
                 "float32",
             )
             value = T.match_buffer(
                 value_handle,
-                (BATCH_SIZE, KEY_VALUE_HEADS, sequence, head_dim),
+                (BATCH_SIZE, kv_heads, sequence, head_dim),
                 "float32",
             )
             valid = T.match_buffer(valid_handle, (BATCH_SIZE, sequence), "int32")
@@ -795,6 +803,7 @@ def make_parallel_gpu_prim_func(
                                         feature_lanes,
                                         features_per_lane,
                                         head_dim,
+                                        kv_heads,
                                         use_ping_pong,
                                     )
 
