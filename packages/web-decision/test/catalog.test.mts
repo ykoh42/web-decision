@@ -398,10 +398,11 @@ test('generated files are deterministic and the ModelId union follows the curate
     'export type ModelIdTuple = readonly [' + MODEL_IDS.map((modelId) => "'" + modelId + "'").join(', ') + '];';
   assert.ok(typeFile.replace(/\s+/g, '').includes(expectedTuple.replace(/\s+/g, '')));
   const adapterIds = [...new Set(MODEL_CATALOG.map(({description}) => description.adapter))];
-  assert.ok(
-    typeFile.includes(
-      'export type ModelAdapterId = ' + adapterIds.map((adapter) => "'" + adapter + "'").join(' | ') + ';'
-    )
+  const adapterUnion = /^export type ModelAdapterId =([^;]+);/mu.exec(typeFile)?.[1];
+  assert.ok(adapterUnion);
+  assert.deepEqual(
+    [...adapterUnion.matchAll(/'([^']+)'/gu)].map((match) => match[1]),
+    adapterIds
   );
   assert.equal(typeFile.includes("from '../index.js'"), false);
   execFileSync(process.execPath, ['--import', 'tsx', 'scripts/build-model-catalog.mts', '--check'], {
