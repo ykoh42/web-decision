@@ -106,6 +106,10 @@ function validateLoad(options: Gemma4V2LoaderOptions, dependencies: Dependencies
     throw new TypeError('A Gemma 4 v2 TVM runner factory is required.');
   if (dependencies.prepareImage && dependencies.imagePreparer)
     throw new TypeError('Use one Gemma 4 v2 image preparer for inference and offline preparation.');
+  validateGemma4V2LoadOptions(options);
+}
+
+export function validateGemma4V2LoadOptions(options: Gemma4V2LoaderOptions): void {
   if (
     !options ||
     (options.offline !== undefined && typeof options.offline !== 'boolean') ||

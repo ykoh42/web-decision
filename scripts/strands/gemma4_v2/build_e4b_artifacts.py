@@ -20,7 +20,7 @@ from decoder_family_ir import load_layer
 from image_embedding_ir import build_image_embedding_ir
 from model_partition import partition_model
 from per_layer_ir import build_per_layer_ir
-from prepare_e4b_source import REPOSITORY, REVISION, prepare
+from prepare_e4b_source import FILE_PINS, REPOSITORY, REVISION, prepare
 from query_families import (
     SHARED_PACKED,
     UNSHARED_PACKED,
@@ -215,6 +215,11 @@ def compile_model(modules, host):
 
 
 def stage_assets(staging, inventory, decoder, vision, checkpoint, scoring):
+    length, digest = FILE_PINS["model.safetensors"]
+    if (inventory["bytes"], inventory["sha256"]) != (length, digest):
+        raise ValueError(
+            "Cannot stage E4B artifacts without the complete pinned checkpoint"
+        )
     binary = metadata(staging / "graph.wasm")
     put_json(staging / "source-inventory.json", inventory)
     lineage = dict(repository=REPOSITORY, revision=REVISION)
@@ -262,7 +267,8 @@ def stage_assets(staging, inventory, decoder, vision, checkpoint, scoring):
         dict(
             format="web-decision-gemma4-e4b-v2-development-v1",
             **lineage,
-            checkpointSha256=inventory["sha256"],
+            checkpointSha256=digest,
+            checkpointVerification={"method": "complete-sha256", "bytes": length},
             files=files,
         ),
     )
