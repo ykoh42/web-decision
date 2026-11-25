@@ -5,19 +5,24 @@ from tvm import relax
 from tvm.script import tirx as T
 
 
-@T.prim_func(s_tir=True)
-def hidden_kernel(hidden_h: T.handle, start: T.Buffer((1,), "int32"), out_h: T.handle):
-    n = T.int32()
-    chunk = T.int32()
-    hidden = T.match_buffer(hidden_h, (1, n, 1536), "float32")
-    out = T.match_buffer(out_h, (1, chunk, 1536), "float32")
-    T.func_attr({"tirx.is_scheduled": True, "tirx.noalias": True})
-    for row in T.thread_binding(chunk, thread="blockIdx.x"):
-        for lane in T.thread_binding(256, thread="threadIdx.x"):
-            for group in range(6):
-                out[0, row, group * 256 + lane] = hidden[
-                    0, start[0] + row, group * 256 + lane
-                ]
+def make_hidden_kernel(width):
+    @T.prim_func(s_tir=True)
+    def hidden_kernel(
+        hidden_h: T.handle, start: T.Buffer((1,), "int32"), out_h: T.handle
+    ):
+        n = T.int32()
+        chunk = T.int32()
+        hidden = T.match_buffer(hidden_h, (1, n, width), "float32")
+        out = T.match_buffer(out_h, (1, chunk, width), "float32")
+        T.func_attr({"tirx.is_scheduled": True, "tirx.noalias": True})
+        for row in T.thread_binding(chunk, thread="blockIdx.x"):
+            for lane in T.thread_binding(256, thread="threadIdx.x"):
+                for group in range(width // 256):
+                    out[0, row, group * 256 + lane] = hidden[
+                        0, start[0] + row, group * 256 + lane
+                    ]
+
+    return hidden_kernel
 
 
 @T.prim_func(s_tir=True)
@@ -32,9 +37,9 @@ def per_kernel(per_h: T.handle, start: T.Buffer((1,), "int32"), out_h: T.handle)
             out[0, row, lane] = per[0, start[0] + row, lane]
 
 
-def build():
+def build(width=1536):
     bb = relax.BlockBuilder()
-    k_hidden = bb.add_func(hidden_kernel, "hidden_kernel")
+    k_hidden = bb.add_func(make_hidden_kernel(width), "hidden_kernel")
     k_per = bb.add_func(per_kernel, "per_kernel")
 
     def add_slice(name, width, kernel):
@@ -53,11 +58,11 @@ def build():
             bb.emit_func_output(out)
         return bb.get().get_global_var(name)
 
-    g_hidden = add_slice("hidden", 1536, k_hidden)
+    g_hidden = add_slice("hidden", width, k_hidden)
     g_per = add_slice("per", 256, k_per)
     n = tvm.tirx.Var("n", "int64")
     c = tvm.tirx.Var("c", "int64")
-    h = relax.Var("hidden", relax.TensorType((1, n, 1536), "float32"))
+    h = relax.Var("hidden", relax.TensorType((1, n, width), "float32"))
     p = relax.Var("per_layer", relax.TensorType((1, n, 256), "float32"))
     start = relax.Var("start", relax.TensorType((1,), "int32"))
     template = relax.Var("template", relax.TensorType((1, c, 1), "float32"))

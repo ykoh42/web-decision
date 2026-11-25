@@ -48,6 +48,22 @@ function words(bytes: Uint8Array): Uint32Array {
   return new Uint32Array(bytes.slice().buffer);
 }
 
+function requiredSplitFunctions(
+  graph: Gemma4V2SplitExecution['graphs'][number] | undefined,
+  profile: Gemma4V2Profile,
+  family: number
+) {
+  if (!graph) throw new Error('Missing Gemma 4 split graph configuration.');
+  const base = [graph.unpack, graph.tail, graph.slice, graph.concat];
+  const query = graph.query;
+  if (!query) {
+    if (profile !== gemma4V2E2B) throw new Error('The development Gemma 4 graph requires query tiling.');
+    return [...base, graph.attention];
+  }
+  const functions = [...base, query.weights, query.chunk, query.rope];
+  return gemma4V2LayerPlan(profile, family).shared ? functions : [...functions, query.kv];
+}
+
 async function assertSplitGraphFunctions(
   deps: Gemma4V2RunnerDependencies,
   split: Gemma4V2SplitExecution,
@@ -57,18 +73,7 @@ async function assertSplitGraphFunctions(
   await withGemma4V2Cleanup(
     async () => {
       for (const family of gemma4V2GraphFamilies(profile)) {
-        const graph = split.graphs[family];
-        if (!graph) throw new Error('Missing Gemma 4 split graph configuration.');
-        const query = graph.query;
-        if (profile !== gemma4V2E2B && !query) throw new Error('The development Gemma 4 graph requires query tiling.');
-        const names = [graph.unpack, graph.tail, graph.slice, graph.concat];
-        if (query) {
-          names.push(query.weights, query.chunk, query.rope);
-          if (!gemma4V2LayerPlan(profile, family).shared) names.push(query.kv ?? '');
-        } else {
-          names.push(graph.attention ?? '');
-        }
-        for (const name of names) {
+        for (const name of requiredSplitFunctions(split.graphs[family], profile, family)) {
           if (typeof name !== 'string' || !name || typeof deps.vm.getFunction(name) !== 'function')
             throw new Error('The Gemma 4 graph does not contain the required split functions.');
         }
