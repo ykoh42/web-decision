@@ -33,7 +33,7 @@ def insert_value(
         output[0, row, col] = hidden[0, row, col]
 
 
-def kernels(width):
+def gpu_kernels(width):
     @I.ir_module(s_tir=True)
     class GpuKernels:
         @T.prim_func(s_tir=True)
@@ -58,6 +58,10 @@ def kernels(width):
                                 col = group * 256 + lane
                                 insert_value(hidden, image, start, output, row, col, k)
 
+    return GpuKernels
+
+
+def cpu_kernels(width):
     @I.ir_module(s_tir=True)
     class CpuKernels:
         @T.prim_func(s_tir=True)
@@ -76,10 +80,11 @@ def kernels(width):
             for row, col in T.grid(n, width):
                 insert_value(hidden, image, start, output, row, col, k)
 
-    return GpuKernels, CpuKernels
+    return CpuKernels
 
 
-GpuKernels, CpuKernels = kernels(1536)
+GpuKernels = gpu_kernels(1536)
+CpuKernels = cpu_kernels(1536)
 
 
 def build_image_embedding_ir(*, cpu=False, width=1536):
@@ -91,10 +96,11 @@ def build_image_embedding_ir(*, cpu=False, width=1536):
     """
     n = tvm.tirx.Var("n", "int64")
     k = tvm.tirx.Var("k", "int64")
-    gpu_kernel, cpu_kernel = (
-        (GpuKernels, CpuKernels) if width == 1536 else kernels(width)
-    )
-    builder = relax.BlockBuilder(cpu_kernel if cpu else gpu_kernel)
+    if cpu:
+        kernels = CpuKernels if width == 1536 else cpu_kernels(width)
+    else:
+        kernels = GpuKernels if width == 1536 else gpu_kernels(width)
+    builder = relax.BlockBuilder(kernels)
     hidden = relax.Var("hidden", relax.TensorType((1, n, width), "float32"))
     image = relax.Var("image", relax.TensorType((k, width), "float32"))
     start = relax.Var("start", relax.TensorType((1,), "int32"))

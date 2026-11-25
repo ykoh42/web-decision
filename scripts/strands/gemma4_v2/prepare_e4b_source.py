@@ -92,7 +92,26 @@ def check_small_input_shapes(root):
         or text.get("use_double_wide_mlp") is not False
     ):
         raise ValueError("Unexpected E4B v2 decoder schedule")
-    decision = json.loads((root / "decision_config.json").read_bytes())
+    check_decision_config(json.loads((root / "decision_config.json").read_bytes()))
+    processor = json.loads((root / "processor_config.json").read_bytes())[
+        "image_processor"
+    ]
+    if [
+        processor.get(key)
+        for key in ("patch_size", "pooling_kernel_size", "max_soft_tokens")
+    ] != [16, 3, 280]:
+        raise ValueError("Unexpected E4B v2 image processor dimensions")
+    with (root / "readout.safetensors").open("rb") as source:
+        _, readout = read_header(source)
+    if (
+        set(readout) != {"weight"}
+        or readout["weight"]["shape"] != [255, 2560]
+        or readout["weight"]["length"] != 255 * 2560 * 2
+    ):
+        raise ValueError("Unexpected E4B v2 readout shape")
+
+
+def check_decision_config(decision):
     provenance = decision.get("provenance", {})
     codes, tokens = decision.get("codes", []), decision.get("token_ids", [])
     if (
@@ -116,22 +135,6 @@ def check_small_input_shapes(root):
         value = decision.get(key)
         if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"Unexpected E4B v2 {key}")
-    processor = json.loads((root / "processor_config.json").read_bytes())[
-        "image_processor"
-    ]
-    if [
-        processor.get(key)
-        for key in ("patch_size", "pooling_kernel_size", "max_soft_tokens")
-    ] != [16, 3, 280]:
-        raise ValueError("Unexpected E4B v2 image processor dimensions")
-    with (root / "readout.safetensors").open("rb") as source:
-        _, readout = read_header(source)
-    if (
-        set(readout) != {"weight"}
-        or readout["weight"]["shape"] != [255, 2560]
-        or readout["weight"]["length"] != 255 * 2560 * 2
-    ):
-        raise ValueError("Unexpected E4B v2 readout shape")
 
 
 def check_model_tensors(tensors):
