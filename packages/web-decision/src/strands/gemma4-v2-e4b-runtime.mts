@@ -13,7 +13,12 @@ import {openGemma4V2ProfileSource} from './gemma4-v2-source.mjs';
 import {queryTiledSplitGraphs} from './gemma4-v2-split-adapter.mjs';
 import {loadGemma4V2VisionBindingsFromManifests, loadGemma4V2VisionWeights} from './gemma4-v2-vision-bindings.mjs';
 
-const MODEL = 'strands-decider-e4b-gemma4-v2-2611';
+export const GEMMA4_V2_E4B_MODEL = 'strands-decider-e4b-gemma4-v2-2611';
+export const GEMMA4_V2_E4B_MANIFEST = Object.freeze({
+  name: 'gemma4-v2-e4b.json',
+  bytes: 1908,
+  sha256: '5265c97c86cd3663bb878a1b960b273df06d31fc3691fed3ec05165e747079ec'
+});
 const CHECKPOINT_SHA256 = '125f1bb17ddcc6806b706675840d706b1fbdef9f75a001ee536ab1657e9d5cfd';
 const CHECKPOINT_BYTES = 15992595884;
 type Inventory = Parameters<typeof openGemma4V2ProfileSource>[0];
@@ -25,7 +30,7 @@ export type Gemma4V2E4BPackage = Readonly<{
 
 type LoadSeams = Pick<Parameters<typeof loadGemma4V2ProfileModel>[1], 'createRunner' | 'imagePreparer' | 'openSource'>;
 
-function verifyManifest(value: unknown): AssetFileManifest {
+export function verifyGemma4V2E4BManifest(value: unknown): AssetFileManifest {
   const item = value as Partial<AssetFileManifest> & {
     format?: string;
     repository?: string;
@@ -68,9 +73,9 @@ export async function openGemma4V2E4BPackage(
   options.signal?.throwIfAborted();
   const base = packageAssets.base;
   const readOptions = {cache: options.cache, offline: options.offline, signal: options.signal};
-  const name = 'gemma4-v2-e4b.json';
+  const {name} = GEMMA4_V2_E4B_MANIFEST;
   const raw = await readVerifiedAsset(base, {files: {[name]: packageAssets.manifest}}, name, readOptions);
-  const manifest = verifyManifest(parseJson(raw, name));
+  const manifest = verifyGemma4V2E4BManifest(parseJson(raw, name));
   const asset = (filename: string) => ({base, name: filename, metadata: requiredFile(manifest, filename)});
   const sourcePin = asset('source-inventory.json').metadata.sha256;
   const decoderPin = asset('decoder-bindings.json').metadata.sha256;
@@ -143,6 +148,6 @@ export async function openGemma4V2E4BPackage(
         ((sourceOptions) => openGemma4V2ProfileSource(inventory, sourcePin, gemma4V2E4B, sourceOptions))
     },
     gemma4V2E4B,
-    MODEL
+    GEMMA4_V2_E4B_MODEL
   );
 }
