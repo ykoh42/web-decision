@@ -5,6 +5,7 @@ import {test} from 'node:test';
 import {init as initJpeg} from '@jsquash/jpeg/decode.js';
 import {prepareGemma4V2EncodedImage} from '../src/strands/gemma4-v2-image.mts';
 import {createGemma4V2Session} from '../src/strands/gemma4-v2-session.mts';
+import {preprocessQwen35Image} from '../src/strands/qwen35-image-input.mts';
 
 const fixtures = new URL('./fixtures/qwen35-image-input/', import.meta.url);
 const require = createRequire(import.meta.url);
@@ -61,6 +62,15 @@ test('invalid data and decoder initialization failure do not poison the session'
   const png = await encoded('single-pixel.png');
   try {
     await assert.rejects(session.systemOne(request('%%%')), /base64/i);
+    const unknown = Buffer.from('not an image').toString('base64');
+    await assert.rejects(session.systemOne(request(unknown)), {
+      name: 'TypeError',
+      message: 'Gemma 4 v2 images must be PNG, JPEG, WEBP, or GIF.'
+    });
+    await assert.rejects(preprocessQwen35Image(unknown), {
+      name: 'TypeError',
+      message: 'Qwen3.5 images must be PNG, JPEG, WEBP, or GIF.'
+    });
     await assert.rejects(session.systemOne(request(jpeg)), /jpeg initialization failed/i);
     assert.equal(calls(), 0);
     await session.systemOne(request(png));

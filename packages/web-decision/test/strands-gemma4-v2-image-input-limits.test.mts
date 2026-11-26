@@ -5,6 +5,7 @@ import {createGemma4V2CuratedAdapter} from '../src/curated/adapters/strands-gemm
 import {createGemma4V2ImagePreparer, prepareGemma4V2EncodedImage} from '../src/strands/gemma4-v2-image.mts';
 import {GEMMA4_V2_MODEL} from '../src/strands/gemma4-v2-loader.mts';
 import {createGemma4V2Session, type Gemma4V2RunnerInput} from '../src/strands/gemma4-v2-session.mts';
+import {preprocessQwen35Image} from '../src/strands/qwen35-image-input.mts';
 
 const png = () => readFile(new URL('./fixtures/strands-gemma4-v2-matrix/1x1.png', import.meta.url));
 
@@ -63,4 +64,19 @@ test('encoded PNG byte length matches the original 16 MiB boundary', async () =>
   assert.equal(accepted.tokens, 256);
   const oversized = bytes.toString('base64');
   await assert.rejects(prepareGemma4V2EncodedImage(oversized), /byte limit/i);
+});
+
+test('invalid PNG dimensions and pixel limits name the requesting model', async () => {
+  const bytes = await png();
+  for (const [width, height, name, reason] of [
+    [0, 1, 'TypeError', 'image dimensions must be positive safe integers.'],
+    [4097, 4096, 'RangeError', 'images may contain at most 16,777,216 pixels.']
+  ] as const) {
+    // Replace the IHDR dimensions. Both failures occur before pixel decoding.
+    bytes.writeUInt32BE(width, 16);
+    bytes.writeUInt32BE(height, 20);
+    const encoded = bytes.toString('base64');
+    await assert.rejects(preprocessQwen35Image(encoded), {name, message: `Qwen3.5 ${reason}`});
+    await assert.rejects(prepareGemma4V2EncodedImage(encoded), {name, message: `Gemma 4 v2 ${reason}`});
+  }
 });

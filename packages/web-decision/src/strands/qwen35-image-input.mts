@@ -621,7 +621,7 @@ function gifHeader(bytes: Uint8Array): ImageHeader & {orientation: number} {
   throw new TypeError('GIF has no image frame.');
 }
 
-function readHeader(bytes: Uint8Array): ImageHeader & {orientation?: number} {
+function readHeader(bytes: Uint8Array, modelName: string): ImageHeader & {orientation?: number} {
   if (hasAscii(bytes, 0, '\x89PNG\r\n\x1a\n')) {
     if (bytes.length < 24 || readU32(bytes, 8) !== 13 || !hasAscii(bytes, 12, 'IHDR'))
       throw new TypeError('PNG has no readable IHDR dimensions.');
@@ -630,7 +630,7 @@ function readHeader(bytes: Uint8Array): ImageHeader & {orientation?: number} {
   if (hasAscii(bytes, 0, '\xff\xd8')) return {format: 'jpeg', ...jpegHeader(bytes)};
   if (hasAscii(bytes, 0, 'GIF87a') || hasAscii(bytes, 0, 'GIF89a')) return gifHeader(bytes);
   if (hasAscii(bytes, 0, 'RIFF') && hasAscii(bytes, 8, 'WEBP')) return {format: 'webp', ...webpHeader(bytes)};
-  throw new TypeError('Qwen3.5 images must be PNG, JPEG, WEBP, or GIF.');
+  throw new TypeError(`${modelName} images must be PNG, JPEG, WEBP, or GIF.`);
 }
 
 function decodeBase64(data: string, maxImageBytes?: number, invalidBase64?: () => Error): Uint8Array {
@@ -661,16 +661,16 @@ function decodeBase64(data: string, maxImageBytes?: number, invalidBase64?: () =
   return bytes;
 }
 
-function assertImageSize(header: ImageHeader, maxPixels: number): void {
+function assertImageSize(header: ImageHeader, maxPixels: number, modelName: string): void {
   if (
     !Number.isSafeInteger(header.width) ||
     header.width < 1 ||
     !Number.isSafeInteger(header.height) ||
     header.height < 1
   )
-    throw new TypeError('Qwen3.5 image dimensions must be positive safe integers.');
+    throw new TypeError(`${modelName} image dimensions must be positive safe integers.`);
   if (BigInt(header.width) * BigInt(header.height) > BigInt(maxPixels))
-    throw new RangeError(`Qwen3.5 images may contain at most ${maxPixels.toLocaleString('en-US')} pixels.`);
+    throw new RangeError(`${modelName} images may contain at most ${maxPixels.toLocaleString('en-US')} pixels.`);
 }
 
 function resolveImageLimit(value: number | undefined, fallback: number, label: string): number {
@@ -971,6 +971,7 @@ export async function decodeStrandsImage(
     magickWasm?: MagickWasm | undefined;
     maxImagePixels: number;
     maxImageBytes?: number;
+    modelName?: string;
     invalidBase64?: () => Error;
     prepareJpeg?: () => Promise<void>;
     loadMagick?: () => Promise<Uint8Array>;
@@ -978,8 +979,9 @@ export async function decodeStrandsImage(
 ): Promise<DecodedImage & {headerWidth: number; headerHeight: number}> {
   const input = decodeBase64(data, options.maxImageBytes, options.invalidBase64);
   const bytes = hasAscii(input, 0, '\x89PNG\r\n\x1a\n') ? canonicalizePngSingletons(input) : input;
-  const header = readHeader(bytes);
-  assertImageSize(header, options.maxImagePixels);
+  const modelName = options.modelName ?? 'Qwen3.5';
+  const header = readHeader(bytes, modelName);
+  assertImageSize(header, options.maxImagePixels, modelName);
   let decoded: DecodedImage;
   if (header.format === 'png') {
     // fast-png's Adam7 decoder requires byte-aligned samples.
