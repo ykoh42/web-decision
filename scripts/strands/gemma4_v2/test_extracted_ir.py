@@ -14,13 +14,33 @@ from word_embedding_ir import build as new_word
 
 
 class ExtractedIrTest(unittest.TestCase):
-    def test_rotary_word_and_pool(self):
-        for original, extracted in (
-            (old_rotary(), new_rotary()),
-            (old_word(), new_word()),
-            (old_pool, new_pool),
-        ):
-            tvm.ir.assert_structural_equal(original, extracted, map_free_vars=True)
+    def assert_extraction_matches_probe(self, original, extracted, entries):
+        # The historical probes recorded a 131,072-token forecast. The deployed
+        # graph admits dynamic context after checking the device's allocation limits.
+        for name in entries:
+            before = original[name]
+            bounds = dict(before.attrs["tir_var_upper_bound"])
+            self.assertEqual(int(bounds.pop("length")), 131072)
+            updated = (
+                before.with_attr("tir_var_upper_bound", bounds)
+                if bounds
+                else before.without_attr("tir_var_upper_bound")
+            )
+            original.update_func(original.get_global_var(name), updated)
+        tvm.ir.assert_structural_equal(original, extracted, map_free_vars=True)
+
+    def test_rotary_matches_probe_without_retired_context_bound(self):
+        self.assert_extraction_matches_probe(
+            old_rotary(),
+            new_rotary(),
+            ("local_cos", "local_sin", "global_cos", "global_sin"),
+        )
+
+    def test_word_matches_probe_without_retired_context_bound(self):
+        self.assert_extraction_matches_probe(old_word(), new_word(), ("packed_main",))
+
+    def test_vision_pool_remains_structurally_equal(self):
+        tvm.ir.assert_structural_equal(old_pool, new_pool, map_free_vars=True)
 
     def test_unpack_shapes(self):
         for shape in ((256,), (1536,), (256, 1536), (1536, 6144)):

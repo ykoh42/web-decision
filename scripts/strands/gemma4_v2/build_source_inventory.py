@@ -17,11 +17,23 @@ EMBEDDINGS = (
 )
 
 
-def read_header(file):
-    header_size = struct.unpack("<Q", file.read(8))[0]
+def read_exact(file, count):
+    result = bytearray()
+    while len(result) < count:
+        piece = file.read(count - len(result))
+        if not piece:
+            raise ValueError("Truncated checkpoint")
+        result.extend(piece)
+    return result
+
+
+def read_header_bytes(file):
+    prefix = read_exact(file, 8)
+    header_size = struct.unpack("<Q", prefix)[0]
     if header_size > 16 * 1024 * 1024:
         raise ValueError("Unexpected safetensors header size")
-    header = json.loads(file.read(header_size))
+    encoded = read_exact(file, header_size)
+    header = json.loads(encoded)
     base = 8 + header_size
     tensors = {}
     for name, info in header.items():
@@ -36,7 +48,12 @@ def read_header(file):
             "shape": info["shape"],
             "dtype": info["dtype"],
         }
-    return base, tensors
+    return prefix + encoded, tensors
+
+
+def read_header(file):
+    raw, tensors = read_header_bytes(file)
+    return len(raw), tensors
 
 
 def make_segments(tensors, total):
@@ -61,25 +78,46 @@ def make_segments(tensors, total):
     return segments
 
 
-def hash_segments(file, segments):
-    file.seek(0)
+def finish_chunk(file, size, complete, first):
+    """Hash one logical range, accumulating short reads into the same range."""
+    chunk = hashlib.sha256()
+    chunk.update(first)
+    complete.update(first)
+    remaining = size - len(first)
+    while remaining:
+        piece = file.read(remaining)
+        if not piece:
+            raise ValueError("Truncated checkpoint")
+        chunk.update(piece)
+        complete.update(piece)
+        remaining -= len(piece)
+    return chunk.hexdigest()
+
+
+def hash_stream_segments(file, segments, header):
+    """Hash the already-read header and continue through EOF without seeking."""
+    prefix = memoryview(header)
     complete = hashlib.sha256()
     chunks = []
-    read = 0
+    cursor = 0
     for start, end, block in segments:
-        if file.tell() != start:
+        if cursor != start:
             raise ValueError("Unexpected file position")
-        while file.tell() < end:
-            offset = file.tell()
-            data = file.read(min(block, end - offset))
-            if not data:
-                raise ValueError("Truncated checkpoint")
-            complete.update(data)
-            chunks.append([offset, len(data), hashlib.sha256(data).hexdigest()])
-            read += len(data)
+        while cursor < end:
+            size = min(block, end - cursor)
+            digest = finish_chunk(file, size, complete, prefix[cursor : cursor + size])
+            chunks.append([cursor, size, digest])
+            cursor += size
             if len(chunks) % 2048 == 0:
-                print("hashed MiB:", read // (1024 * 1024), flush=True)
+                print("hashed MiB:", cursor // (1024 * 1024), flush=True)
+    if cursor < len(prefix) or file.read(1):
+        raise ValueError("Checkpoint contains bytes after the expected end")
     return complete.hexdigest(), chunks
+
+
+def hash_segments(file, segments):
+    file.seek(0)
+    return hash_stream_segments(file, segments, b"")
 
 
 def main():

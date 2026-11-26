@@ -18,6 +18,8 @@ const kananaManifestSha256 = 'd4e6d1c735b1e61c8e8c941730886e0914f6820d5cc9025fd4
 const qwen35ModelId = 'strands-decider-2b-qwen3.5-v1-2610';
 const gemma4V1ModelId = 'strands-decider-e2b-gemma4-v1-2610';
 const gemma4V2ModelId = 'strands-decider-e2b-gemma4-v2-2611';
+const gemma4V2E4bModelId = 'strands-decider-e4b-gemma4-v2-2611';
+const gemma4V2E4bNotice = 'STRANDS-GEMMA4-E4B-V2-NOTICE';
 const mapikaModelId = 'mapika-decider-2b-v12';
 const kananaLicenseSha256 = '3c13f0cf41c4d49f6d3885bffb27c39431826f9886cacac75349b4ffb58361c4';
 const kananaRequiredNotice =
@@ -426,12 +428,12 @@ function verifyQwen35Artifacts(
 function verifyGemma4Artifacts(
   distDirectory: string,
   distFiles: readonly string[],
-  directory: 'gemma4-v1' | 'gemma4-v2',
+  directory: 'gemma4-v1' | 'gemma4-v2' | 'gemma4-e4b-v2',
   lock?: BundledArtifactLock
 ): string[] {
   const prefix = directory + '/';
   const emitted = (lock?.bundledRuntimeFiles ?? []).filter(
-    ({manifestName}) => directory === 'gemma4-v1' || !manifestName.endsWith('.json')
+    ({manifestName}) => directory !== 'gemma4-v2' || !manifestName.endsWith('.json')
   );
   const expected = emitted.map(({manifestName}) => prefix + manifestName).sort();
   assert.deepEqual(
@@ -545,6 +547,16 @@ function verifyGemma4V2LicenseNotice(): void {
   );
 }
 
+function verifyGemma4V2E4bNotice(): void {
+  const notice = readFileSync(join(pkg, gemma4V2E4bNotice));
+  assert.equal(
+    createHash('sha256').update(notice.subarray(0, 714)).digest('hex'),
+    '515bbf37b48b5b866a79396b206c8360169e134d38c03fc41e43fe7b4e34e490',
+    'The original E4B v2 upstream notice changed.'
+  );
+  assert.ok(notice.toString('utf8').includes('web-decision adapted the pinned Strands model'));
+}
+
 function verifyPackageInventory(
   packageFiles: readonly string[],
   distDirectory: string,
@@ -554,6 +566,7 @@ function verifyPackageInventory(
   const qwen35 = modelIds.has(qwen35ModelId) ? readBundledArtifactLock(qwen35ModelId) : undefined;
   const gemma4V1 = modelIds.has(gemma4V1ModelId) ? readBundledArtifactLock(gemma4V1ModelId) : undefined;
   const gemma4V2 = modelIds.has(gemma4V2ModelId) ? readBundledArtifactLock(gemma4V2ModelId) : undefined;
+  const gemma4V2E4b = modelIds.has(gemma4V2E4bModelId) ? readBundledArtifactLock(gemma4V2E4bModelId) : undefined;
   const mapika = modelIds.has(mapikaModelId) ? readBundledArtifactLock(mapikaModelId) : undefined;
   const gemma4V1Notices = gemma4V1 ? verifyGemma4V1LicenseNotice() : [];
   const assetFiles = [
@@ -565,6 +578,7 @@ function verifyPackageInventory(
   ];
   const files = [
     ...packagedSourceFiles,
+    ...(gemma4V2E4b ? [gemma4V2E4bNotice] : []),
     ...(qwen35 ? qwen35PackageFiles : []),
     ...(mapika ? mapikaPackageFiles : []),
     ...gemma4V1Notices,
@@ -579,6 +593,7 @@ function verifyPackageInventory(
     ...(mapika ? verifyMapikaArtifacts(distDirectory, mapika) : []),
     ...verifyGemma4Artifacts(distDirectory, distFiles, 'gemma4-v1', gemma4V1),
     ...verifyGemma4Artifacts(distDirectory, distFiles, 'gemma4-v2', gemma4V2),
+    ...verifyGemma4Artifacts(distDirectory, distFiles, 'gemma4-e4b-v2', gemma4V2E4b),
     ...assetFiles.filter((name) => name.endsWith('.wasm'))
   ];
   assert.deepEqual(
@@ -699,6 +714,7 @@ withTemporaryDirectories((makeTempDirectory: (prefix: string) => string) => {
   }
   if (qwen35) verifyQwen35LicenseNotice();
   verifyGemma4V2LicenseNotice();
+  if (approvedModelIds.has(gemma4V2E4bModelId)) verifyGemma4V2E4bNotice();
   verifyPackageInventory(packageFiles, distDirectory, distFiles, approvedModelIds);
   if (!approvedModelIds.has(qwen35ModelId)) {
     assert.ok(

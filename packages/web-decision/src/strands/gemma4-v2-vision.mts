@@ -1,11 +1,12 @@
 import type {DLDevice, Instance, Tensor} from '../runtime/tvm-types.js';
 import {withGemma4V2Cleanup} from './gemma4-v2-cleanup.mjs';
+import {gemma4V2E2B} from './gemma4-v2-profile.mjs';
 
 const PATCHES = 2520;
 const WIDTH = 768;
 const ROTARY_WIDTH = 64;
 const LAYERS = 16;
-const OUTPUT_WIDTH = 1536;
+const OUTPUT_WIDTH = gemma4V2E2B.hiddenWidth;
 
 export interface Gemma4V2VisionInput {
   pixels: Float32Array;
@@ -110,7 +111,8 @@ export async function runGemma4V2VisionTensor(
   graph: Gemma4V2VisionGraph,
   weights: Gemma4V2VisionWeights,
   input: Gemma4V2VisionInput,
-  signal?: AbortSignal | null
+  signal?: AbortSignal | null,
+  outputWidth: number = OUTPUT_WIDTH
 ): Promise<Tensor> {
   signal?.throwIfAborted();
   if (weights.layers.length !== LAYERS) throw new RangeError('Gemma 4 requires 16 vision encoder layers.');
@@ -138,7 +140,7 @@ export async function runGemma4V2VisionTensor(
     output.dtype !== 'float32' ||
     output.shape.length !== 2 ||
     output.shape[0] !== input.tokens ||
-    output.shape[1] !== OUTPUT_WIDTH
+    output.shape[1] !== outputWidth
   )
     throw new Error('Unexpected Gemma 4 vision output shape or dtype.');
   return output;
@@ -151,14 +153,15 @@ export async function runGemma4V2Vision(
   graph: Gemma4V2VisionGraph,
   weights: Gemma4V2VisionWeights,
   input: Gemma4V2VisionInput,
-  signal?: AbortSignal | null
+  signal?: AbortSignal | null,
+  outputWidth: number = OUTPUT_WIDTH
 ): Promise<Float32Array> {
   signal?.throwIfAborted();
   runtime.beginScope();
   return withGemma4V2Cleanup(
     async () => {
-      const output = await runGemma4V2VisionTensor(runtime, device, graph, weights, input, signal);
-      const host = runtime.empty([input.tokens, OUTPUT_WIDTH], 'float32', runtime.cpu()).copyFrom(output);
+      const output = await runGemma4V2VisionTensor(runtime, device, graph, weights, input, signal, outputWidth);
+      const host = runtime.empty([input.tokens, outputWidth], 'float32', runtime.cpu()).copyFrom(output);
       await device.sync();
       signal?.throwIfAborted();
       return (host.toArray() as Float32Array).slice();
@@ -174,7 +177,8 @@ export function insertGemma4V2VisionEmbedding(
   insert: VisionStage,
   hidden: Tensor,
   image: Tensor,
-  start: number
+  start: number,
+  outputWidth: number = OUTPUT_WIDTH
 ): Tensor {
   const length = hidden.shape[1];
   const count = image.shape[0];
@@ -182,12 +186,12 @@ export function insertGemma4V2VisionEmbedding(
     hidden.dtype !== 'float32' ||
     hidden.shape.length !== 3 ||
     hidden.shape[0] !== 1 ||
-    hidden.shape[2] !== OUTPUT_WIDTH ||
+    hidden.shape[2] !== outputWidth ||
     !Number.isSafeInteger(length) ||
     length! < 1 ||
     image.dtype !== 'float32' ||
     image.shape.length !== 2 ||
-    image.shape[1] !== OUTPUT_WIDTH ||
+    image.shape[1] !== outputWidth ||
     !Number.isSafeInteger(count) ||
     count! < 1 ||
     count! > length! ||
@@ -203,7 +207,7 @@ export function insertGemma4V2VisionEmbedding(
     result.shape.length !== 3 ||
     result.shape[0] !== 1 ||
     result.shape[1] !== length ||
-    result.shape[2] !== OUTPUT_WIDTH
+    result.shape[2] !== outputWidth
   )
     throw new Error('Unexpected Gemma 4 image embedding output shape or dtype.');
   return result;

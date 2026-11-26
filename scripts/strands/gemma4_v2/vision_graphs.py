@@ -102,14 +102,17 @@ class Patch(torch.nn.Module):
         )
 
 
-def build_patch_ir(checkpoint):
+def build_patch_ir(checkpoint, bindings=None):
     config = transformers.AutoConfig.from_pretrained(str(checkpoint)).vision_config
     patch = Gemma4VisionPatchEmbedder(config).eval()
     load_source(patch, checkpoint, "model.vision_tower.patch_embedder.")
     inputs = (torch.zeros((1, 2520, 768)), torch.zeros((1, 2520, 2), dtype=torch.int32))
     program = torch.export.export(Patch(patch).eval(), inputs, strict=False)
     return import_graph(
-        program, manifest()["patch"], "patch.", "model.vision_tower.patch_embedder."
+        program,
+        (manifest() if bindings is None else bindings)["patch"],
+        "patch.",
+        "model.vision_tower.patch_embedder.",
     )
 
 
@@ -202,7 +205,7 @@ def convert_attention(node, importer):
     )
 
 
-def build_encoder_ir(checkpoint):
+def build_encoder_ir(checkpoint, bindings=None):
     config = transformers.AutoConfig.from_pretrained(str(checkpoint)).vision_config
     transformers.AttentionInterface.register("web_decision_vision_probe", attention)
     config._attn_implementation = "web_decision_vision_probe"
@@ -219,7 +222,7 @@ def build_encoder_ir(checkpoint):
     program = torch.export.export(Encoder(layer).eval(), inputs, strict=False)
     return import_graph(
         program,
-        manifest()["layers"][0]["parameters"],
+        (manifest() if bindings is None else bindings)["layers"][0]["parameters"],
         "block.",
         "model.vision_tower.encoder.layers.0.",
         {"vision_attention.default": convert_attention},
@@ -249,7 +252,7 @@ def build_pool_ir():
     return builder.get(), []
 
 
-def build_projection_ir(checkpoint):
+def build_projection_ir(checkpoint, bindings=None):
     config = transformers.AutoConfig.from_pretrained(str(checkpoint))
     model = Gemma4MultimodalEmbedder(config.vision_config, config.text_config).eval()
     load_source(model, checkpoint, "model.embed_vision.")
@@ -257,4 +260,9 @@ def build_projection_ir(checkpoint):
     program = torch.export.export(
         model, (torch.zeros((2, 768)),), dynamic_shapes=({0: tokens},)
     )
-    return import_graph(program, manifest()["projection"], "", "model.embed_vision.")
+    return import_graph(
+        program,
+        (manifest() if bindings is None else bindings)["projection"],
+        "",
+        "model.embed_vision.",
+    )

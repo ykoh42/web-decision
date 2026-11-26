@@ -3,7 +3,12 @@ import {createHash} from 'node:crypto';
 import test, {type TestContext} from 'node:test';
 import type {AssetCache} from '../src/assets.js';
 import {createGemma4V2OfflinePreparation} from '../src/strands/gemma4-v2-offline.mjs';
-import {openGemma4V2SourceFromInventory, openPinnedGemma4V2Source} from '../src/strands/gemma4-v2-source.mjs';
+import {gemma4V2E2B, gemma4V2E4B, type Gemma4V2Profile} from '../src/strands/gemma4-v2-profile.mjs';
+import {
+  openGemma4V2ProfileSource,
+  openGemma4V2SourceFromInventory,
+  openPinnedGemma4V2Source
+} from '../src/strands/gemma4-v2-source.mjs';
 
 const base = new URL('https://example.test/resolve/');
 const hash = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
@@ -517,8 +522,9 @@ test('device loss cancels an in-flight verified range fetch without retrying, an
 const embeddingName = 'model.language_model.embed_tokens_per_layer.weight';
 const embeddingRowBytes = 35 * 256 * 2;
 
-function embeddingFixture(splitRow = false) {
-  const shape = [262144, 35 * 256];
+function embeddingFixture(splitRow = false, profile: Gemma4V2Profile = gemma4V2E2B) {
+  const shape = [262144, profile.layers * 256];
+  const embeddingRowBytes = profile.layers * 256 * 2;
   const length = shape[0]! * embeddingRowBytes;
   const json = Buffer.from(JSON.stringify({[embeddingName]: {dtype: 'BF16', shape, data_offsets: [0, length]}}));
   const header = Buffer.alloc(json.length + 8);
@@ -551,6 +557,8 @@ function embeddingFixture(splitRow = false) {
   const {inventory: defaults} = fixture();
   const inventory = {
     ...defaults,
+    repository: profile.repository,
+    revision: profile.revision,
     bytes,
     headerBytes: header.length,
     chunks,
@@ -671,6 +679,44 @@ test('propagates range integrity failure and cancellation during prefetch and al
     const retry = await source.readAllLayerEmbeddingRows(ids, budget);
     assert.deepEqual(retry?.[34], await source.readEmbeddingRows(ids, 34));
     assert.deepEqual(reads, [0, firstRange, failedRange, failedRange, failedRange]);
+  } finally {
+    source.dispose();
+  }
+});
+
+test('uses the immutable E4B model URL and reads the 42-layer PLE layout', async (t) => {
+  const data = embeddingFixture(false, gemma4V2E4B);
+  const requested: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    const range = new Headers(init?.headers).get('range');
+    const match = /^bytes=(\d+)-(\d+)$/u.exec(range ?? '');
+    assert.ok(match);
+    const bytes = data.blocks.get(Number(match[1]));
+    assert.ok(bytes);
+    assert.equal(bytes.length, Number(match[2]) - Number(match[1]) + 1);
+    requested.push(url);
+    return new Response(Uint8Array.from(bytes), {
+      status: 206,
+      headers: {'content-range': `${range!.replace('=', ' ')}/${data.inventory.bytes}`}
+    });
+  });
+  await assert.rejects(openGemma4V2ProfileSource(data.inventory, data.digest, gemma4V2E2B), /source inventory/);
+  const source = await openGemma4V2ProfileSource(data.inventory, data.digest, gemma4V2E4B);
+  try {
+    assert.equal(source.profile, gemma4V2E4B);
+    const rowBytes = 42 * 256 * 2;
+    assert.equal(await source.readAllLayerEmbeddingRows([0], rowBytes - 1), undefined);
+    assert.deepEqual(requested, []);
+    const layers = await source.readAllLayerEmbeddingRows([0], rowBytes);
+    assert.equal(layers?.length, 42);
+    assert.deepEqual(layers?.[41], await source.readEmbeddingRows([0], 41));
+    await assert.rejects(source.readEmbeddingRows([0], 42), /embedding metadata/);
+    assert.deepEqual(
+      new Set(requested),
+      new Set([
+        'https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v2-2611/resolve/1717bca732ba4ef8c8c531fbc9875fafaf858811/model.safetensors'
+      ])
+    );
   } finally {
     source.dispose();
   }

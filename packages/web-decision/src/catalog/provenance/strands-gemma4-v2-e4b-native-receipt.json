@@ -1,0 +1,31 @@
+{
+  "scope": "pinned original full-stream source SHA and conversion only, GPU not executed",
+  "fullSourceSha256": "125f1bb17ddcc6806b706675840d706b1fbdef9f75a001ee536ab1657e9d5cfd",
+  "inventory": {
+    "bytes": 1176633,
+    "sha256": "e8b4bfa6aaa72f47a34a81c8ed56001a23b094133473014b2819ff1f881ce8ef"
+  },
+  "subset": {
+    "format": "web-decision-gemma4-e4b-v2-conversion-subset-v1",
+    "repository": "StrandsAgents/strands-decider-E4B-gemma4-v2-2611",
+    "revision": "1717bca732ba4ef8c8c531fbc9875fafaf858811",
+    "verifiedSourceInventorySha256": "e8b4bfa6aaa72f47a34a81c8ed56001a23b094133473014b2819ff1f881ce8ef",
+    "fullCheckpointSha256": "125f1bb17ddcc6806b706675840d706b1fbdef9f75a001ee536ab1657e9d5cfd",
+    "subset": {
+      "bytes": 1190841216,
+      "sha256": "7956c57638cd7a34e7798efd1f4fbc02df1477d8d7e23de7fab68e2922f43632"
+    },
+    "tensorCount": 730,
+    "rangeCount": 289,
+    "transferBytes": 1207674284,
+    "subsetBytes": 1190841216
+  },
+  "packageManifest": {
+    "bytes": 1908,
+    "sha256": "5265c97c86cd3663bb878a1b960b273df06d31fc3691fed3ec05165e747079ec"
+  },
+  "wasm": {
+    "bytes": 5440660,
+    "sha256": "bb28d9dbe1c091b9a22bc1ec8889997547f059e0472edecb0c156422763ffdab"
+  }
+}

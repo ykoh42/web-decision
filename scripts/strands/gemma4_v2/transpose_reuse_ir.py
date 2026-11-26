@@ -34,11 +34,11 @@ class TailPretransposed(torch.nn.Module):
 
 
 def tail(block, hidden, per_layer, scale):
-    width = block.mlp.gate_proj.weight.shape[0]
+    width, hidden_width = block.mlp.gate_proj.weight.shape
     weights = (
-        torch.empty(1536, width),
-        torch.empty(1536, width),
-        torch.empty(width, 1536),
+        torch.empty(hidden_width, width),
+        torch.empty(hidden_width, width),
+        torch.empty(width, hidden_width),
     )
     length = torch.export.Dim("chunk", min=1)
     program = torch.export.export(

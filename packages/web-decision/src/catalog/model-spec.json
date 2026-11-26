@@ -409,6 +409,75 @@
           "currentBundleJavascript": "not-applicable"
         }
       }
+    },
+    {
+      "modelId": "strands-decider-e4b-gemma4-v2-2611",
+      "description": {
+        "adapter": "strands-gemma4-v2-e4b",
+        "precision": "BF16 source checkpoint with FP32 TVM WebGPU computation and FP32 readout",
+        "checkpoint": {
+          "repository": "StrandsAgents/strands-decider-E4B-gemma4-v2-2611",
+          "revision": "1717bca732ba4ef8c8c531fbc9875fafaf858811",
+          "weightSha256": "125f1bb17ddcc6806b706675840d706b1fbdef9f75a001ee536ab1657e9d5cfd"
+        },
+        "assets": {
+          "integrity": "pinned-manifest",
+          "location": "package-and-pinned-upstream",
+          "additionalFiles": "Direct TVM WebGPU graphs, scoring data, and binding inventories are bundled. Verified ranges of the BF16 checkpoint, readout, tokenizer, and configuration load from the pinned upstream revision."
+        },
+        "licenses": {
+          "project": "Apache-2.0",
+          "modelTerms": "Apache-2.0",
+          "modelCard": "https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v2-2611/tree/1717bca732ba4ef8c8c531fbc9875fafaf858811"
+        },
+        "backend": {
+          "name": "tvm-webgpu",
+          "requiredFeatures": [],
+          "requiredLimits": {
+            "maxBufferSize": 335544320,
+            "maxStorageBufferBindingSize": 335544320
+          },
+          "requiresNonFallbackAdapter": true
+        },
+        "features": {
+          "textChoice": {
+            "status": "implemented",
+            "abstention": "explicit-noul",
+            "limits": [
+              {
+                "resource": "tokens",
+                "scope": "question",
+                "defaultMax": 32768,
+                "description": "State, image, and question tokens count together for each question. Subject to the compiled graph and device allocation limits."
+              },
+              {
+                "resource": "questions",
+                "scope": "request",
+                "min": 1
+              }
+            ],
+            "handling": "state-and-question-decoder-readout",
+            "tokenCount": "state-and-image-tokens-plus-sum-of-question-tokens",
+            "score": {
+              "basis": "strands-readout",
+              "calibration": "not-guaranteed"
+            }
+          },
+          "typedTextQuestionTypes": [
+            "choice",
+            "noul",
+            "score"
+          ],
+          "imageChoice": {
+            "status": "implemented"
+          }
+        },
+        "verification": {
+          "currentBundleGpu": "pending-exact-package-gpu-evidence",
+          "currentBundleCpuWasm": "not-applicable",
+          "currentBundleJavascript": "not-applicable"
+        }
+      }
     }
   ]
 }

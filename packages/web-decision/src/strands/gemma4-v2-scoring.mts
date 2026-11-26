@@ -13,9 +13,19 @@ type Config = Readonly<{
   ordinalSmoothing?: number;
   kernel?: Gemma4V2ScoringKernel;
 }>;
-export type Gemma4V2ScoringKernel = (logits: ArrayLike<number>, count: number) => number[];
+export type Gemma4V2ScoringKernel = ((logits: ArrayLike<number>, count: number) => number[]) & {
+  readonly temperature?: number;
+};
 export const GEMMA4_V2_SCORING_BYTES = 746272;
 export const GEMMA4_V2_SCORING_SHA256 = '8976812e52bc591dee1a1b891d427b16eb0bf641ea61299a518276d35e6da3ad';
+const E4B_SCORING = Object.freeze({
+  temperature: 1.4052,
+  bytes: 747544,
+  sha256: '8b83f86360da8d21ad9ebbfa993d6cab4f0d6280a606947b1fc1f9cdffe3760d'
+});
+export function gemma4V2ScoringPin(e4b: boolean) {
+  return e4b ? E4B_SCORING : {temperature: 1.5456, bytes: GEMMA4_V2_SCORING_BYTES, sha256: GEMMA4_V2_SCORING_SHA256};
+}
 const invalid = (message: string) => new WebDecisionError('INFERENCE_ERROR', message);
 
 function roundBfloat16(value: number): number {
@@ -76,8 +86,9 @@ function pairwiseSum(values: readonly number[], start: number, length: number): 
 }
 
 /** Build the fixed-checkpoint scorer from the verified little-endian model asset. */
-export function createGemma4V2ScoringKernel(asset: ArrayBuffer): Gemma4V2ScoringKernel {
-  if (asset.byteLength !== GEMMA4_V2_SCORING_BYTES) throw invalid('Invalid Gemma 4 v2 scoring asset size.');
+export function createGemma4V2ScoringKernel(asset: ArrayBuffer, e4b = false): Gemma4V2ScoringKernel {
+  const {bytes, temperature} = gemma4V2ScoringPin(e4b);
+  if (asset.byteLength !== bytes) throw invalid('Invalid Gemma 4 v2 scoring asset size.');
   const table = new DataView(asset.slice(0));
   const correctionCount = (asset.byteLength - SCORE_BYTES) / 8;
   const scratch = new DataView(new ArrayBuffer(4));
@@ -102,13 +113,14 @@ export function createGemma4V2ScoringKernel(asset: ArrayBuffer): Gemma4V2Scoring
       return table.getFloat32(SCORE_BYTES + low * 8 + 4, true);
     return gemma4V2PortableExp(value);
   };
-  return (logits, count) => {
+  const kernel: Gemma4V2ScoringKernel = (logits, count) => {
     const scores = Array.from({length: count}, (_, index) => score(logits[index]!));
     const max = Math.max(...scores);
     const exps = scores.map((value) => exp(Math.fround(value - max)));
     const total = pairwiseSum(exps, 0, exps.length);
     return exps.map((value) => Math.fround(value / total));
   };
+  return Object.defineProperty(kernel, 'temperature', {value: temperature});
 }
 
 export function gemma4V2Probabilities(logits: ArrayLike<number>, count: number, config: Config): number[] {
@@ -125,7 +137,7 @@ export function gemma4V2Probabilities(logits: ArrayLike<number>, count: number, 
   )
     throw invalid('Invalid Gemma 4 v2 readout.');
   if (config.kernel) {
-    if (config.temperature !== 1.5456 || config.softcap !== 30)
+    if (config.temperature !== (config.kernel.temperature ?? 1.5456) || config.softcap !== 30)
       throw invalid('Scoring asset does not match the decision configuration.');
     return config.kernel(logits, count);
   }

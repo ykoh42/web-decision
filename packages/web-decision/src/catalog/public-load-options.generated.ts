@@ -22,5 +22,6 @@ export const APPROVED_MODEL_LOAD_OPTIONS: Readonly<Record<string, readonly strin
     'maxBatch',
     'maxBatchTokens',
     'usePrefixCache'
-  ]
+  ],
+  'strands-decider-e4b-gemma4-v2-2611': ['modelId', 'cache', 'offline', 'signal', 'onProgress', 'maxLength']
 });

@@ -4,11 +4,11 @@ import tvm
 from tvm import relax
 
 
-def build():
+def build(width=1536):
     n = tvm.tirx.Var("left_length", "int64")
     m = tvm.tirx.Var("right_length", "int64")
-    left = relax.Var("left", relax.TensorType((1, n, 1536), "float32"))
-    right = relax.Var("right", relax.TensorType((1, m, 1536), "float32"))
+    left = relax.Var("left", relax.TensorType((1, n, width), "float32"))
+    right = relax.Var("right", relax.TensorType((1, m, width), "float32"))
     bb = relax.BlockBuilder()
     with bb.function("main", [left, right]):
         with bb.dataflow():

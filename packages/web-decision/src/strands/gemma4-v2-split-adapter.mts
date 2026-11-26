@@ -1,35 +1,42 @@
 import {runGemma4V2ChunkedDecoder} from './gemma4-v2-chunked-decoder.mjs';
+import {gemma4V2E2B, gemma4V2GraphFamilies, gemma4V2LayerPlan, type Gemma4V2Profile} from './gemma4-v2-profile.mjs';
 
 type Context = Parameters<typeof runGemma4V2ChunkedDecoder>[0];
 type Input = Parameters<typeof runGemma4V2ChunkedDecoder>[1];
 type Output = Awaited<ReturnType<typeof runGemma4V2ChunkedDecoder>>;
 type Tensor = Input['hidden'];
 type Graphs = Context['graphs'];
-type Family = 0 | 4 | 15 | 19;
 type Runner = (context: Context, input: Input) => Promise<Output>;
-/** Names from the private four-family transposed candidate, not a release artifact. */
-export function transposedSplitGraphs(): Readonly<Record<Family, Graphs>> {
-  const graph = (family: Family): Graphs => ({
-    attention: `split${family}attn_packed_main`,
+function splitGraph(family: number) {
+  return {
     unpack: `split${family}unpack_t_main`,
     tail: `split${family}optimized_tail_main`,
     slice: 'split_slice_main',
     concat: 'split_concat_main'
-  });
+  };
+}
+
+/** Names from the private four-family transposed candidate. */
+export function transposedSplitGraphs() {
+  const graph = (family: number) => ({...splitGraph(family), attention: `split${family}attn_packed_main`});
   return {0: graph(0), 4: graph(4), 15: graph(15), 19: graph(19)};
 }
-export function queryTiledSplitGraphs(): Readonly<Record<Family, Graphs>> {
-  const base = transposedSplitGraphs();
-  const graph = (family: Family): Graphs => ({
-    ...base[family],
-    query: {
-      weights: `query${family}_weights_main`,
-      chunk: `query${family}_chunk_main`,
-      rope: `query_rope${family % 5 === 4 ? 512 : 256}_main`,
-      ...(family < 15 ? {kv: `query${family}_kv_main`} : {})
-    }
-  });
-  return {0: graph(0), 4: graph(4), 15: graph(15), 19: graph(19)};
+
+export function queryTiledSplitGraphs(profile: Gemma4V2Profile = gemma4V2E2B): Readonly<Record<number, Graphs>> {
+  const graph = (family: number): Graphs => {
+    const {full, shared} = gemma4V2LayerPlan(profile, family);
+    return {
+      ...splitGraph(family),
+      ...(profile === gemma4V2E2B ? {attention: `split${family}attn_packed_main`} : {}),
+      query: {
+        weights: `query${family}_weights_main`,
+        chunk: `query${family}_chunk_main`,
+        rope: `query_rope${full ? 512 : 256}_main`,
+        ...(!shared ? {kv: `query${family}_kv_main`} : {})
+      }
+    };
+  };
+  return Object.fromEntries(gemma4V2GraphFamilies(profile).map((family) => [family, graph(family)]));
 }
 
 const tailNames = [
@@ -60,9 +67,9 @@ const sharedAttentionNames = [
   'post_attention_layernorm.weight'
 ] as const;
 
-export function gemma4V2LayerFamily(index: number): Family {
-  if (!Number.isInteger(index) || index < 0 || index >= 35) throw new RangeError('Invalid Gemma 4 layer index.');
-  return index < 15 ? (index % 5 === 4 ? 4 : 0) : index % 5 === 4 ? 19 : 15;
+export function gemma4V2LayerFamily(index: number): keyof ReturnType<typeof transposedSplitGraphs> {
+  const {full, shared} = gemma4V2LayerPlan(gemma4V2E2B, index);
+  return full ? (shared ? 19 : 4) : shared ? 15 : 0;
 }
 
 export type SplitAdapterInput = Omit<Input, 'attentionWeights' | 'tailWeights' | 'cache' | 'retainKeyValues'> & {
@@ -73,14 +80,15 @@ export type SplitAdapterInput = Omit<Input, 'attentionWeights' | 'tailWeights' |
 
 /** Graph names and the execution plan must match the pinned artifact. */
 export async function runSplitAdapter(
-  context: Omit<Context, 'graphs'> & {graphs: Readonly<Record<Family, Graphs>>},
+  context: Omit<Context, 'graphs'> & {graphs: Readonly<Record<number, Graphs>>; profile?: Gemma4V2Profile},
   input: SplitAdapterInput,
   run: Runner = runGemma4V2ChunkedDecoder
 ): Promise<Output> {
   context.signal?.throwIfAborted();
-  const family = gemma4V2LayerFamily(input.index);
-  const names = family < 15 ? unsharedAttentionNames : sharedAttentionNames;
-  if (family >= 15 !== (input.sharedCache !== undefined)) throw new Error('Invalid Gemma 4 shared KV state.');
+  const profile = context.profile ?? gemma4V2E2B;
+  const {family, shared, retainKeyValues} = gemma4V2LayerPlan(profile, input.index);
+  const names = shared ? sharedAttentionNames : unsharedAttentionNames;
+  if (shared !== (input.sharedCache !== undefined)) throw new Error('Invalid Gemma 4 shared KV state.');
   const prefix = `model.language_model.layers.${input.index}.`;
   const weights = new Map<string, Tensor>();
   for (const item of input.weights) {
@@ -97,20 +105,19 @@ export async function runSplitAdapter(
   const graphs = context.graphs[family];
   if (
     !graphs ||
-    [graphs.attention, graphs.unpack, graphs.tail, graphs.slice, graphs.concat].some(
-      (name) => typeof name !== 'string' || !name
-    )
+    (!graphs.query && !graphs.attention) ||
+    [graphs.unpack, graphs.tail, graphs.slice, graphs.concat].some((name) => typeof name !== 'string' || !name)
   )
     throw new Error('Missing split decoder graph.');
-  const {index, weights: _weights, sharedCache, ...base} = input;
+  const {index: _index, weights: _weights, sharedCache, ...base} = input;
   const output = await run(
-    {...context, graphs},
+    {...context, graphs, hiddenWidth: profile.hiddenWidth},
     {
       ...base,
       attentionWeights: select(names),
       tailWeights: select(tailNames),
       cache: sharedCache ?? [],
-      retainKeyValues: index === 13 || index === 14
+      retainKeyValues
     }
   );
   if (context.signal?.aborted) {

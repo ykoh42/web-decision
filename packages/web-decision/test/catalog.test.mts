@@ -45,9 +45,10 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
     'strands-decider-2b-qwen3.5-v1-2610',
     'mapika-decider-2b-v12',
     'strands-decider-e2b-gemma4-v2-2611',
-    'strands-decider-e2b-gemma4-v1-2610'
+    'strands-decider-e2b-gemma4-v1-2610',
+    'strands-decider-e4b-gemma4-v2-2611'
   ]);
-  assert.equal(MODEL_CATALOG.length, 5);
+  assert.equal(MODEL_CATALOG.length, 6);
 
   const kanana = MODEL_CATALOG_BY_ID['kanana-2-v-decide-3b-2611'];
   assert.equal(kanana, MODEL_CATALOG[0]);
@@ -129,6 +130,14 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
     (APPROVED_MODEL_IDS as readonly string[]).includes(gemma.modelId),
     gemmaProvenance?.status === 'verified'
   );
+  const e4b = MODEL_CATALOG_BY_ID['strands-decider-e4b-gemma4-v2-2611'];
+  assert.equal(e4b, MODEL_CATALOG[5]);
+  assert.equal(e4b.description.backend.name, 'tvm-webgpu');
+  assert.equal(e4b.description.backend.requiresNonFallbackAdapter, true);
+  assert.equal(e4b.description.checkpoint.revision, '1717bca732ba4ef8c8c531fbc9875fafaf858811');
+  assert.equal(e4b.description.features.imageChoice?.status, 'implemented');
+  assert.equal(e4b.description.verification.currentBundleGpu, 'pending-exact-package-gpu-evidence');
+  assert.ok(e4b.artifacts.manifest.files['gemma4-v2-e4b.json']);
 });
 
 test('public generated catalog and model ID type include verified models only', async () => {
@@ -389,10 +398,11 @@ test('generated files are deterministic and the ModelId union follows the curate
     'export type ModelIdTuple = readonly [' + MODEL_IDS.map((modelId) => "'" + modelId + "'").join(', ') + '];';
   assert.ok(typeFile.replace(/\s+/g, '').includes(expectedTuple.replace(/\s+/g, '')));
   const adapterIds = [...new Set(MODEL_CATALOG.map(({description}) => description.adapter))];
-  assert.ok(
-    typeFile.includes(
-      'export type ModelAdapterId = ' + adapterIds.map((adapter) => "'" + adapter + "'").join(' | ') + ';'
-    )
+  const adapterUnion = /^export type ModelAdapterId =([^;]+);/mu.exec(typeFile)?.[1];
+  assert.ok(adapterUnion);
+  assert.deepEqual(
+    [...adapterUnion.matchAll(/'([^']+)'/gu)].map((match) => match[1]),
+    adapterIds
   );
   assert.equal(typeFile.includes("from '../index.js'"), false);
   execFileSync(process.execPath, ['--import', 'tsx', 'scripts/build-model-catalog.mts', '--check'], {

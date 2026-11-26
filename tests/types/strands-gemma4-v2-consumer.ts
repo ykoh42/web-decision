@@ -32,3 +32,15 @@ const compatibleRequest: StrandsGemma4V2SystemOneRequest = {
   questions: {q: {instructions: 'Is it ready?'}}
 };
 void compatibleRequest;
+
+async function evaluateE4b(request: StrandsGemma4V2SystemOneRequest) {
+  const model = await loadDecisionModel({modelId: 'strands-decider-e4b-gemma4-v2-2611', maxLength: 32768});
+  try {
+    const result = await model.systemOne(request);
+    const modelId: 'strands-decider-e4b-gemma4-v2-2611' = result.model;
+    return modelId;
+  } finally {
+    await model.dispose();
+  }
+}
+void evaluateE4b;

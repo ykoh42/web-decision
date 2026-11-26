@@ -874,25 +874,59 @@ async function createMapika2bArtifactLock(model: CuratedModel): Promise<CatalogA
   };
 }
 
-async function createGemma4V2ArtifactLock(model: CuratedModel): Promise<CatalogArtifactLock> {
-  const modelId = 'strands-decider-e2b-gemma4-v2-2611';
-  const repository = 'StrandsAgents/strands-decider-E2B-gemma4-v2-2611';
-  const revision = 'a5f32ea1bffe2e91c25c0c641d444e8115e28212';
-  const weightSha256 = '593a28a67754653c7ffffff80a5186f18966cc6262c2f4f097414c187e5fd48c';
-  const manifestPath = 'assets/strands-gemma4-v2/manifest.json';
-  const manifestHash = '1928234c2bb44e6e4c0a7eea9353f4a3735a252f9ea0f3bc1b28c921f17892ed';
-  const names = [
-    'graph.wasm',
-    'local.bin',
-    'global.bin',
-    'scoring.bin',
-    'source-inventory.json',
-    'decoder-bindings.json',
-    'vision-bindings.json'
-  ];
+const gemma4V2CatalogPins = {
+  'strands-gemma4-v2': {
+    modelId: 'strands-decider-e2b-gemma4-v2-2611',
+    repository: 'StrandsAgents/strands-decider-E2B-gemma4-v2-2611',
+    revision: 'a5f32ea1bffe2e91c25c0c641d444e8115e28212',
+    weightSha256: '593a28a67754653c7ffffff80a5186f18966cc6262c2f4f097414c187e5fd48c',
+    weightBytes: 10246621918,
+    readoutSha256: '37b3f1c4670f1afb78007624e3ec2a2f55503d9b78602216e2f29a4cfb5111f6',
+    readoutBytes: 783472,
+    manifestHash: '1928234c2bb44e6e4c0a7eea9353f4a3735a252f9ea0f3bc1b28c921f17892ed',
+    names: [
+      'graph.wasm',
+      'local.bin',
+      'global.bin',
+      'scoring.bin',
+      'source-inventory.json',
+      'decoder-bindings.json',
+      'vision-bindings.json'
+    ]
+  },
+  'strands-gemma4-v2-e4b': {
+    modelId: 'strands-decider-e4b-gemma4-v2-2611',
+    repository: 'StrandsAgents/strands-decider-E4B-gemma4-v2-2611',
+    revision: '1717bca732ba4ef8c8c531fbc9875fafaf858811',
+    weightSha256: '125f1bb17ddcc6806b706675840d706b1fbdef9f75a001ee536ab1657e9d5cfd',
+    weightBytes: 15992595884,
+    readoutSha256: '9e811750f3561cd607ba1fad78ab2ad2f29f8b43a527f07f4e8554f367af6e5c',
+    readoutBytes: 1305712,
+    manifestHash: '820d4c6880dc92da1eebdb0ac9f66edb5881d1ed968ae27f4eb90f3540bc8fe1',
+    names: [
+      'gemma4-v2-e4b.json',
+      'decoder-bindings.json',
+      'graph.wasm',
+      'rope-global.f32',
+      'rope-local.f32',
+      'scoring-e4b.bin',
+      'source-inventory.json',
+      'vision-bindings.json'
+    ]
+  }
+} as const;
+type Gemma4V2CatalogAdapter = keyof typeof gemma4V2CatalogPins;
+
+async function createGemma4V2ArtifactLock(
+  model: CuratedModel,
+  adapter: Gemma4V2CatalogAdapter
+): Promise<CatalogArtifactLock> {
+  const {modelId, repository, revision, weightSha256, weightBytes, readoutSha256, readoutBytes, manifestHash, names} =
+    gemma4V2CatalogPins[adapter];
+  const directory = 'assets/' + adapter;
+  const manifestPath = directory + '/manifest.json';
   failUnless(
     model.modelId === modelId &&
-      model.description.adapter === 'strands-gemma4-v2' &&
       model.description.checkpoint.repository === repository &&
       model.description.checkpoint.revision === revision &&
       model.description.checkpoint.weightSha256 === weightSha256,
@@ -924,7 +958,7 @@ async function createGemma4V2ArtifactLock(model: CuratedModel): Promise<CatalogA
       isRecord(expected) && typeof expected.sha256 === 'string' && Number.isSafeInteger(expected.bytes),
       'Invalid Gemma v2 asset metadata: ' + name + '.'
     );
-    const sourcePath = `assets/strands-gemma4-v2/${name}`;
+    const sourcePath = directory + '/' + name;
     const bytes = await readFile(path.join(packageRoot, sourcePath));
     const digest = sha256(bytes);
     failUnless(
@@ -952,7 +986,7 @@ async function createGemma4V2ArtifactLock(model: CuratedModel): Promise<CatalogA
         repository,
         revision,
         sourcePath: 'model.safetensors',
-        sourceBytes: 10246621918,
+        sourceBytes: weightBytes,
         sourceSha256: weightSha256
       },
       {
@@ -960,8 +994,8 @@ async function createGemma4V2ArtifactLock(model: CuratedModel): Promise<CatalogA
         repository,
         revision,
         sourcePath: 'readout.safetensors',
-        sourceBytes: 783472,
-        sourceSha256: '37b3f1c4670f1afb78007624e3ec2a2f55503d9b78602216e2f29a4cfb5111f6'
+        sourceBytes: readoutBytes,
+        sourceSha256: readoutSha256
       }
     ]
   };
@@ -1038,7 +1072,9 @@ export async function createModelArtifactLock(
   if (model.description.adapter === 'kanana') return createKananaArtifactLock(model);
   if (model.description.adapter === 'strands-qwen35') return createQwen35ArtifactLock(model);
   if (model.description.adapter === 'mapika2b') return createMapika2bArtifactLock(model);
-  if (model.description.adapter === 'strands-gemma4-v2') return createGemma4V2ArtifactLock(model);
+  const adapter = model.description.adapter;
+  if (adapter === 'strands-gemma4-v2' || adapter === 'strands-gemma4-v2-e4b')
+    return createGemma4V2ArtifactLock(model, adapter);
   if (model.description.adapter === 'strands-gemma4-v1') return createGemma4V1ArtifactLock(model);
   throw new Error('No artifact recipe is registered for adapter ' + model.description.adapter + '.');
 }
@@ -1187,7 +1223,7 @@ export function publicLoadOptionsForAdapter(adapter: string): readonly string[] 
   if (adapter === 'kev06') return [...commonOptions, 'maxPrefetchBytes', 'maxInputTokens', 'maxInputCharacters'];
   if (adapter === 'kanana' || adapter === 'strands-qwen35') return commonOptions;
   if (adapter === 'mapika2b') return [...commonOptions, 'temperature', 'temperatureByType', 'limits'];
-  if (adapter === 'strands-gemma4-v2') return [...commonOptions, 'maxLength'];
+  if (adapter === 'strands-gemma4-v2' || adapter === 'strands-gemma4-v2-e4b') return [...commonOptions, 'maxLength'];
   if (adapter === 'strands-gemma4-v1')
     return [...commonOptions, 'maxLength', 'maxBatch', 'maxBatchTokens', 'usePrefixCache'];
   throw new Error('No public load options are defined for adapter ' + adapter + '.');

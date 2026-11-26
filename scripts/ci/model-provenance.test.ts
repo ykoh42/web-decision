@@ -88,7 +88,8 @@ test('the provenance manifest covers every locked curated model', async () => {
     'mapika-decider-2b-v12',
     QWEN_MODEL_ID,
     'strands-decider-e2b-gemma4-v1-2610',
-    GEMMA_V2_MODEL_ID
+    GEMMA_V2_MODEL_ID,
+    'strands-decider-e4b-gemma4-v2-2611'
   ]);
   assert.deepEqual(manifestIds, catalogIds);
   assert.deepEqual(lockIds, catalogIds);
