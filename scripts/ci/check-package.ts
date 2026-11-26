@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {basename, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {APPROVED_MODEL_IDS} from '../../packages/web-decision/src/catalog/public-catalog.generated.ts';
+import {APPROVED_MODEL_IDS, MODEL_CATALOG} from '../../packages/web-decision/src/catalog/public-catalog.generated.ts';
 import {MAGICK, MOZJPEG} from '../../packages/web-decision/src/mapika2b/image-codec-pins.mts';
 import {hasQuotedAssetKey} from './asset-key.ts';
 import {checkConsumerTypes} from './check-types.mts';
@@ -237,6 +237,9 @@ function runInstalledApiSmoke(
     "assert.equal(typeof library.WebDecisionError, 'function');",
     'const models = library.listModels();',
     'assert.deepEqual(models.map(({modelId}) => modelId), ' + JSON.stringify(APPROVED_MODEL_IDS) + ');',
+    'assert.deepEqual(models.map(({verification}) => verification), ' +
+      JSON.stringify(MODEL_CATALOG.map(({description}) => description.verification)) +
+      ');',
     "assert.ok(models.every(({backend}) => backend?.name === 'tvm-webgpu'));",
     ...(approvedModelIds.has(stableKevModelId)
       ? [
@@ -255,7 +258,6 @@ function runInstalledApiSmoke(
           "assert.equal(kanana.modelId, '" + kananaModelId + "');",
           "assert.equal(kanana.backend.name, 'tvm-webgpu');",
           "assert.equal(kanana.assets.manifestSha256, '" + kananaManifestSha256 + "');",
-          "assert.equal(kanana.verification.currentBundleGpu, 'verified-m4-pro-chromium-157');",
           'assert.deepEqual([...kanana.assets.requiredFiles].sort(), ' +
             JSON.stringify(
               [

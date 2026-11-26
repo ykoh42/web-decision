@@ -95,11 +95,12 @@ const catalog = [
         }
       },
       verification: {
-        currentBundleGpu: 'verified-m4-pro-chromium-157',
+        currentBundleGpu: 'pending-exact-package-gpu-evidence',
+        priorBundleGpu: 'verified-m4-pro-chromium-157',
         currentBundleCpuWasm: 'not-applicable',
         currentBundleJavascript: 'not-applicable',
         priorEvidence:
-          'The latest exact-package candidate passed public text and image inference, offline cache reuse with zero network attempts, and the 20,480 maxLength boundary on Apple M4 Pro / Chromium 157.0.8103.52 using the non-fallback Apple Metal 3 WebGPU adapter. Full 32-layer CPU parity passed for sequence lengths 1 and 8, including two image tokens. The 20,480 boundary run completed in 5.2 minutes total test time and used 11,088,503,984 live WebGPU buffer bytes. Text score, probability, and confidence deltas against pinned BF16 were 0.004926, 0.001932, and 0.007389, within their recorded tolerances.'
+          'The 0.4.0 archive (SHA-256 5f4302a2aecbd3cb00cb430f779abd50863f3b398b98711f8bf0d8637cdbc169) and the 0.8.0 archive (SHA-256 69574de135185770ba825f58b4ce294b0d2e0189a72a22e4dd8ba7e030b6a923) each passed public text, image, offline cache inference without network attempts and the 20,480-token boundary on Apple M4 Pro / Chromium 157.0.8103.52. Historical full 32-layer CPU parity passed for sequence lengths 1 and 8, including two image tokens.'
       }
     }
   },

@@ -67,7 +67,12 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
       description: 'Pinned model-card maximum across images in state messages and the images field.'
     }
   ]);
-  assert.equal(kanana.description.verification.currentBundleGpu, 'verified-m4-pro-chromium-157');
+  const kananaVerification = kanana.description.verification;
+  assert.equal(kananaVerification.currentBundleGpu, 'pending-exact-package-gpu-evidence');
+  assert.equal(kananaVerification.priorBundleGpu, 'verified-m4-pro-chromium-157');
+  assert.match(kananaVerification.priorEvidence ?? '', /0\.4\.0 archive .*5f4302a2/u);
+  assert.match(kananaVerification.priorEvidence ?? '', /0\.8\.0 archive .*69574de1/u);
+  assert.deepEqual(PUBLIC_MODEL_CATALOG_BY_ID[kanana.modelId].description.verification, kananaVerification);
   assert.equal(Object.hasOwn(kanana, 'model'), false);
   assert.equal(Object.hasOwn(kanana.description, 'model'), false);
   assert.equal(Object.hasOwn(kanana.description.assets, 'assetsUrl'), false);
