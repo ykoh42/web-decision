@@ -11,6 +11,8 @@
 | Strands Decider E2B Gemma 4 v2 | `strands-decider-e2b-gemma4-v2-2611` |
 | Strands Decider E4B Gemma 4 v2 | `strands-decider-e4b-gemma4-v2-2611` |
 
+E4B Gemma 4 v2 is a candidate pending exact-package WebGPU verification.
+
 `listModels()` returns the models in the installed package. `describeModel(modelId)` shows the pinned checkpoint, input limits, and verification metadata.
 
 Load Kanana by its catalog ID and submit keyed typed questions with `systemOne()`:
