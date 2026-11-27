@@ -11,7 +11,7 @@
 | Strands Decider E2B Gemma 4 v2 | `strands-decider-e2b-gemma4-v2-2611` |
 | Strands Decider E4B Gemma 4 v2 | `strands-decider-e4b-gemma4-v2-2611` |
 
-E4B Gemma 4 v2 is a candidate pending exact-package WebGPU verification.
+See the [release notes](https://github.com/ykoh42/web-decision/releases) for version-specific verification and device coverage.
 
 `listModels()` returns the models in the installed package. `describeModel(modelId)` shows the pinned checkpoint, input limits, and verification metadata.
 
@@ -54,7 +54,7 @@ To prepare Mapika for offline use, call `await model.prepareOffline({signal, onP
 
 Strands Gemma 4 v1 accepts text state and keyed `choice`, `noul`, and `score` questions. Its pinned serving default is 4,096 tokens per question, including state tokens. Set `maxLength` to request a different context length up to the base model's 131,072-position capacity. The actual accepted length depends on the device. `maxBatch`, `maxBatchTokens`, and `usePrefixCache` control prefix reuse and input usage. The package includes the native TVM graph and tokenizer and verifies the pinned base and adapter ranges before use. See the packaged [license](./STRANDS-GEMMA4-V1-LICENSE.md) and [notice](./STRANDS-GEMMA4-V1-NOTICE).
 
-Strands Gemma 4 v2 accepts keyed `choice`, `noul`, and `score` questions and base64 images. Use a `Map` to preserve the order of numeric-looking keys. Use `bigint` for exact large integers in structured content and `kananaFloat(2)` to render the float `2.0`. The default is 32,768 input tokens per question, counting state, image, and question tokens. Set `maxLength` at load time or for an individual `systemOne()` call. Actual capacity depends on the GPU and its buffer limits. The E2B and E4B source checkpoints contain about 10.25 GB and 15.99 GB of weights respectively. See the packaged [license](./STRANDS-GEMMA4-V2-LICENSE), [E2B notice](./STRANDS-GEMMA4-V2-NOTICE), and [E4B notice](./STRANDS-GEMMA4-E4B-V2-NOTICE) for attribution.
+Strands Gemma 4 v2 accepts keyed `choice`, `noul`, and `score` questions and base64 images. Use a `Map` to preserve the order of numeric-looking keys. Use `bigint` for exact large integers in structured content and `kananaFloat(2)` to render the float `2.0`. The default is 32,768 input tokens per question, counting state, image, and question tokens. Set `maxLength` at load time or for an individual `systemOne()` call. Questions run sequentially; the Python backend's batch-size and batch-token controls are not available in the browser API. Actual capacity depends on the GPU and its buffer limits. The E2B and E4B source checkpoints contain about 10.25 GB and 15.99 GB of weights respectively. See the packaged [license](./STRANDS-GEMMA4-V2-LICENSE), [E2B notice](./STRANDS-GEMMA4-V2-NOTICE), and [E4B notice](./STRANDS-GEMMA4-E4B-V2-NOTICE) for attribution.
 
 Call `prepareOffline()` while online to verify the model cache and repair missing or corrupt weight ranges. Rechecking an existing cache can read about 9.6 GB for E2B or 15.4 GB for E4B and may take time. `isOfflineReady()` checks pinned static assets and weight presence without rehashing every weight range; individual ranges are still verified before use. Cached data can be evicted or corrupted after either check. An offline session never fetches missing or corrupt assets.
 

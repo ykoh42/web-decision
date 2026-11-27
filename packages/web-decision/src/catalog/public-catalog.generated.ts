@@ -95,7 +95,7 @@ const catalog = [
         }
       },
       verification: {
-        currentBundleGpu: 'pending-exact-package-gpu-evidence',
+        currentBundleGpu: 'see-release-evidence',
         priorBundleGpu: 'verified-m4-pro-chromium-157',
         currentBundleCpuWasm: 'not-applicable',
         currentBundleJavascript: 'not-applicable',
@@ -540,7 +540,7 @@ const catalog = [
         }
       },
       verification: {
-        currentBundleGpu: 'pending-exact-package-gpu-evidence',
+        currentBundleGpu: 'see-release-evidence',
         currentBundleCpuWasm: 'not-applicable',
         currentBundleJavascript: 'not-applicable'
       }

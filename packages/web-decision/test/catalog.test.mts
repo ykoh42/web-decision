@@ -68,7 +68,7 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
     }
   ]);
   const kananaVerification = kanana.description.verification;
-  assert.equal(kananaVerification.currentBundleGpu, 'pending-exact-package-gpu-evidence');
+  assert.equal(kananaVerification.currentBundleGpu, 'see-release-evidence');
   assert.equal(kananaVerification.priorBundleGpu, 'verified-m4-pro-chromium-157');
   assert.match(kananaVerification.priorEvidence ?? '', /0\.4\.0 archive .*5f4302a2/u);
   assert.match(kananaVerification.priorEvidence ?? '', /0\.8\.0 archive .*69574de1/u);
@@ -141,7 +141,7 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
   assert.equal(e4b.description.backend.requiresNonFallbackAdapter, true);
   assert.equal(e4b.description.checkpoint.revision, '1717bca732ba4ef8c8c531fbc9875fafaf858811');
   assert.equal(e4b.description.features.imageChoice?.status, 'implemented');
-  assert.equal(e4b.description.verification.currentBundleGpu, 'pending-exact-package-gpu-evidence');
+  assert.equal(e4b.description.verification.currentBundleGpu, 'see-release-evidence');
   assert.ok(e4b.artifacts.manifest.files['gemma4-v2-e4b.json']);
 });
 
