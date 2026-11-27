@@ -294,11 +294,15 @@ export interface StrandsGemma4V2DecisionModel<Id extends StrandsGemma4V2FamilyMo
   dispose(): Promise<void>;
 }
 
+type LoadedStrandsGemma4V2Model<Id extends StrandsGemma4V2FamilyModelId> = {
+  [ModelId in Id]: StrandsGemma4V2DecisionModel<ModelId>;
+}[Id];
+
 export type LoadedDecisionModel =
   | KananaDecisionModel
   | (StrandsQwen35ModelId extends never ? never : StrandsQwen35DecisionModel)
   | (Mapika2bModelId extends never ? never : Mapika2bDecisionModel<Mapika2bModelId>)
-  | (StrandsGemma4V2FamilyModelId extends never ? never : StrandsGemma4V2DecisionModel<StrandsGemma4V2FamilyModelId>)
+  | LoadedStrandsGemma4V2Model<StrandsGemma4V2FamilyModelId>
   | (StrandsGemma4V1ModelId extends never ? never : StrandsGemma4V1DecisionModel);
 
 export function listModels(): readonly ModelDescription[];
@@ -308,7 +312,7 @@ export function loadDecisionModel(options: StrandsQwen35LoadOptions): Promise<St
 export function loadDecisionModel(options: Mapika2bCuratedLoadOptions): Promise<Mapika2bDecisionModel<Mapika2bModelId>>;
 export function loadDecisionModel<Id extends StrandsGemma4V2FamilyModelId>(
   options: StrandsGemma4V2LoadOptions<Id>
-): Promise<StrandsGemma4V2DecisionModel<Id>>;
+): Promise<LoadedStrandsGemma4V2Model<Id>>;
 export function loadDecisionModel(options: StrandsGemma4V1LoadOptions): Promise<StrandsGemma4V1DecisionModel>;
 export function loadDecisionModel(options: LoadOptions): Promise<LoadedDecisionModel>;
 export function loadDecisionModel(options: CommonLoadOptions): Promise<LoadedDecisionModel>;
