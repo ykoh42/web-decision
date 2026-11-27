@@ -29,9 +29,16 @@ type GifFrame = Readonly<{
   fill: readonly [number, number, number];
   preserveTransparentRgb: boolean;
 }>;
-type ImageHeader = Readonly<{format: ImageFormat; width: number; height: number; components?: number; gif?: GifFrame}>;
+type ImageHeader = Readonly<{
+  format: ImageFormat;
+  width: number;
+  height: number;
+  components?: number;
+  losslessJpeg?: boolean;
+  gif?: GifFrame;
+}>;
 type DecodedImage = Readonly<{width: number; height: number; rgb: Uint8Array}>;
-type JpegFrame = Readonly<{width: number; height: number; components: number}>;
+type JpegFrame = Readonly<{width: number; height: number; components: number; losslessJpeg: boolean}>;
 type PngImage = ReturnType<typeof decodePng>;
 type PngPalette = Readonly<{colors: NonNullable<PngImage['palette']>; hasTransparency: boolean}>;
 
@@ -462,7 +469,8 @@ async function pngOrientation(bytes: Uint8Array): Promise<number> {
   return orientation ?? xmpOrientation(await readPngText(text.get(PNG_XMP)));
 }
 
-const JPEG_FRAME_MARKERS = [0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf];
+const JPEG_LOSSLESS_SOF = 0xc3;
+const JPEG_FRAME_MARKERS = [0xc0, 0xc1, 0xc2, JPEG_LOSSLESS_SOF, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf];
 
 function jpegMarkerOffset(bytes: Uint8Array, offset: number): number {
   if (bytes[offset] !== 0xff) throw new TypeError('JPEG marker prefix is invalid.');
@@ -470,16 +478,56 @@ function jpegMarkerOffset(bytes: Uint8Array, offset: number): number {
   return offset;
 }
 
-function jpegStandaloneMarker(marker: number): boolean {
-  return marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7);
+function jpegRestartMarker(marker: number): boolean {
+  return marker >= 0xd0 && marker <= 0xd7;
 }
 
-function readJpegFrame(bytes: Uint8Array, offset: number, length: number): JpegFrame {
+function jpegStandaloneMarker(marker: number): boolean {
+  return marker === 0xd8 || marker === 0x01 || jpegRestartMarker(marker);
+}
+
+function jpegSegmentLength(bytes: Uint8Array, offset: number): number {
+  const length = readU16(bytes, offset);
+  if (length < 2 || offset + length > bytes.length) throw new TypeError('JPEG segment is truncated.');
+  return length;
+}
+
+function nextJpegScanMarker(bytes: Uint8Array, offset: number): number {
+  let prefix = bytes.indexOf(0xff, offset);
+  while (prefix !== -1) {
+    const markerOffset = jpegMarkerOffset(bytes, prefix);
+    const marker = bytes[markerOffset];
+    if (marker === undefined || (marker !== 0 && !jpegRestartMarker(marker))) return prefix;
+    prefix = bytes.indexOf(0xff, markerOffset + 1);
+  }
+  return bytes.length;
+}
+
+function assertCompleteLosslessJpeg(bytes: Uint8Array, marker: number | undefined, scan: number): void {
+  if (marker !== 0xda) throw new TypeError('Lossless JPEG has no image scan.');
+  let offset = scan;
+  while (offset < bytes.length) {
+    offset = jpegMarkerOffset(bytes, offset);
+    const marker = bytes[offset++];
+    if (marker === 0xd9) return;
+    if (marker === undefined) break;
+    if (jpegStandaloneMarker(marker)) continue;
+    offset += jpegSegmentLength(bytes, offset);
+    if (marker === 0xda) offset = nextJpegScanMarker(bytes, offset);
+  }
+  throw new TypeError('Lossless JPEG is missing its end-of-image marker.');
+}
+
+function readJpegFrame(bytes: Uint8Array, offset: number, length: number, marker: number): JpegFrame {
   if (length < 8) throw new TypeError('JPEG frame header is truncated.');
+  const losslessJpeg = marker === JPEG_LOSSLESS_SOF;
+  const components = bytes[offset + 7]!;
+  if (losslessJpeg && bytes[offset + 2] !== 8) throw new TypeError('Lossless JPEG data precision must be 8 bits.');
   return {
     height: readU16(bytes, offset + 3),
     width: readU16(bytes, offset + 5),
-    components: bytes[offset + 7]!
+    components,
+    losslessJpeg
   };
 }
 
@@ -488,21 +536,23 @@ function jpegHeader(bytes: Uint8Array): JpegFrame & {orientation: number} {
   let orientation: number | undefined;
   let xmp = '';
   let frame: JpegFrame | undefined;
+  let marker: number | undefined;
   while (offset < bytes.length) {
     offset = jpegMarkerOffset(bytes, offset);
-    const marker = bytes[offset++];
+    marker = bytes[offset++];
     if (marker === undefined || marker === 0xd9 || marker === 0xda) break;
     if (jpegStandaloneMarker(marker)) continue;
-    const length = readU16(bytes, offset);
-    if (length < 2 || offset + length > bytes.length) throw new TypeError('JPEG segment is truncated.');
+    const length = jpegSegmentLength(bytes, offset);
     if (marker === 0xe1 && hasAscii(bytes, offset + 2, 'Exif\0\0'))
       orientation = tiffOrientation(bytes.subarray(offset + 2, offset + length));
     else if (marker === 0xe1 && hasAscii(bytes, offset + 2, 'http://ns.adobe.com/xap/1.0/\0'))
       xmp = new TextDecoder().decode(bytes.subarray(offset + 31, offset + length));
-    if (JPEG_FRAME_MARKERS.includes(marker)) frame = readJpegFrame(bytes, offset, length);
+    if (JPEG_FRAME_MARKERS.includes(marker)) frame = readJpegFrame(bytes, offset, length, marker);
     offset += length;
   }
   if (!frame) throw new TypeError('JPEG has no supported frame header.');
+  // Magick accepts a lossless JPEG missing EOI. Pillow requires it to decode.
+  if (frame.losslessJpeg) assertCompleteLosslessJpeg(bytes, marker, offset - 2);
   return {...frame, orientation: orientation ?? xmpOrientation(xmp)};
 }
 
@@ -991,7 +1041,7 @@ export async function decodeStrandsImage(
       const wasm = options.magickWasm ?? (await options.loadMagick?.());
       decoded = await decodeMagickRgb(bitmap, wasm);
     } else decoded = decodePngRgb(bitmap);
-  } else if (header.format === 'jpeg' && header.components !== 4) {
+  } else if (header.format === 'jpeg' && header.components !== 4 && !header.losslessJpeg) {
     await options.prepareJpeg?.();
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     decoded = decodeJpegRgb(await decodeJpeg(buffer, {preserveOrientation: false}));

@@ -40,3 +40,26 @@ test('Pillow EXIF types and animated images preserve Qwen and Gemma image semant
     );
   }
 });
+
+test('lossless JPEG checks the complete scan and Pillow precision before starting a codec', async () => {
+  const jpeg = await readFile(new URL('lossless-rgb.jpg', directory));
+  const frame = jpeg.indexOf(Buffer.from([0xff, 0xc3]));
+  const scan = jpeg.indexOf(Buffer.from([0xff, 0xda]));
+  assert.ok(frame > 0 && scan > frame);
+  const options = {
+    maxImagePixels: 4096 * 4096,
+    loadMagick: async () => {
+      throw new Error('ImageMagick must not open a rejected file.');
+    },
+    prepareJpeg: async () => {
+      throw new Error('MozJPEG must not open a rejected file.');
+    }
+  };
+  const reject = (bytes: Buffer, reason: RegExp) =>
+    assert.rejects(decodeStrandsImage(bytes.toString('base64'), options), reason);
+  await reject(jpeg.subarray(0, frame + 5), /JPEG segment is truncated/);
+  await reject(jpeg.subarray(0, scan + 7), /JPEG segment is truncated/);
+  await reject(jpeg.subarray(0, -2), /Lossless JPEG is missing its end-of-image marker/);
+  const twelveBit = await readFile(new URL('lossless-12bit.jpg', directory));
+  await reject(twelveBit, /Lossless JPEG data precision must be 8 bits/);
+});

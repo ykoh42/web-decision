@@ -189,6 +189,33 @@
     "positionsSha256": "3e3f883aa4173ef31525f12ef16e62250a9e45c9c00f8897503c28dd0e5ded46"
   },
   {
+    "name": "lossless-gray-orientation6.jpg",
+    "width": 19,
+    "height": 23,
+    "tokens": 270,
+    "rgbSha256": "8308772ca873a5d76ddeecfed3440b9a8fd425c4b800eb62e79e015ca39d8366",
+    "pixelsSha256": "627eb4bd740b55c76eab56674b849a9daae355e72bc67196961a13886c296461",
+    "positionsSha256": "0b3100982adca425a26fca8563622ca21c7e00e8dd2f36e997d029f7867d74da"
+  },
+  {
+    "name": "lossless-rgb-icc.jpg",
+    "width": 19,
+    "height": 23,
+    "tokens": 270,
+    "rgbSha256": "d57106b7e167cfb43fd9992b7c9e4e0806a91c28d316873dd4997266c3e7b471",
+    "pixelsSha256": "b1733624be383c836f9c0ca5705ba1274f6166b52fc9126c7c22774d6e7260a1",
+    "positionsSha256": "0b3100982adca425a26fca8563622ca21c7e00e8dd2f36e997d029f7867d74da"
+  },
+  {
+    "name": "lossless-rgb.jpg",
+    "width": 19,
+    "height": 23,
+    "tokens": 270,
+    "rgbSha256": "d57106b7e167cfb43fd9992b7c9e4e0806a91c28d316873dd4997266c3e7b471",
+    "pixelsSha256": "b1733624be383c836f9c0ca5705ba1274f6166b52fc9126c7c22774d6e7260a1",
+    "positionsSha256": "0b3100982adca425a26fca8563622ca21c7e00e8dd2f36e997d029f7867d74da"
+  },
+  {
     "name": "partial-0-0.gif",
     "width": 6,
     "height": 5,
