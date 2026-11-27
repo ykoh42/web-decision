@@ -4,6 +4,27 @@ The gate connects a candidate npm archive, the package installed by the browser 
 
 Before collecting evidence, run `pnpm run check:model-provenance`. The verifier independently applies the same fail-closed check to the committed model spec, artifact lock, provenance manifest, and evidence files. The manifest has a source-code-pinned SHA-256; changing only a model status cannot approve it. Every entry must match the complete public model ID set and exact artifact-lock bytes. The verifier accepts only the canonical `packages/web-decision` source root, so the explicitly synthetic release-test fixture cannot be used for a release. A `pending` record produces an error that names the unresolved lineage or rights.
 
+## Gemma 4 E4B v2 evidence for 0.9.0
+
+Use the exact `cde1c917…` archive from source `3c048808…` and its clean npm installation. The E4B verifier uses the committed source and rights checks and the archive's graph, inventory, scorer module and package identity. The E4B golden data is the full 490-request, 1,426-question corpus at the pinned upstream revision.
+
+```sh
+node --import tsx scripts/release/strands-gemma4-v2-e4b-release-evidence.mts \
+  --native-only /path/to/native-input.json /path/to/native-binding.json
+node --import tsx scripts/release/strands-gemma4-v2-e4b-release-evidence.mts \
+  --verify /path/to/full-input.json /path/to/reviewable-evidence.json
+```
+
+The native input contains absolute `source`, `archive` and `installed` paths and two `builds` entries with `root` and `evidence` paths. Native-only output binds distinct historical build reports and deployment bytes to this candidate. Build reports retain their actual source commitment. The test checks unchanged recipes, pinned unpatched TVM, Emscripten, compiler log and process record hashes. Native-only output leaves browser evidence pending.
+
+Full input also has a `browser` object with `verifier`, `evidence` and `golden` paths. Review the full CPU verifier program and pin its bytes in `strands-gemma4-v2-e4b-policy.mts` before running it. The gate copies those verified bytes to a new temporary directory, invokes it as `node verifier.mjs EVIDENCE SOURCE ARCHIVE INSTALLED JOURNAL` and uses its JSON stdout. Only a self-contained verifier that reads original reports and the exact package is eligible. Review its complete dependency closure and numerical criteria. It must yield one ordered raw journal whose slices match the original completed shard journals byte for byte.
+
+The browser verifier checks original process-exit receipts, start and completed report hashes, installed module and scorer breakpoints, pinned request bytes and usage, normalized raw vectors and public outputs, the hardware adapter, and absence of browser or device errors. It checks the short, image and 32K diagnostics, image recovery, a separate full cache preparation and offline browser restart without model responses over HTTP, and a separate observed browser-to-Hugging-Face 206 response for checkpoint bytes 0–4,194,303. The release gate independently checks the response digest against the first range in the pinned checkpoint inventory. Node range brokerage and warm-cache shards have distinct scopes from the direct browser HTTPS check.
+
+Review cold and warm producers separately before accepting mixed shards. Each shard needs its original reviewed producer and actual successful process receipt. A warm shard additionally needs the seed receipt, exact associated profile and origin, all cache-body hashes before and after the run, and evidence that it used that profile with the network policy enforced. Verify all original scopes using the same exact archive, source, scorer, hardware, browser and golden inputs. The official verifier checks ordered coverage without gaps, overlap or duplicate process receipts and independently recomputes the upstream threshold over raw float32 vectors. The older 3e4 archive remains diagnostic evidence for its own bytes.
+
+After the local raw verification passes, review the original artifacts and the result. Commit the bounded reviewed receipt at the archive-specific path under `scripts/release/evidence/gemma4-v2-e4b/` and pin its SHA-256 in `strands-gemma4-v2-e4b-policy.mts`. The 0.9 tag CI checks the committed digest and the tested package source. CI consumes a reviewed binding and has no direct access to the original GPU, native build or corpus files. Model evidence carries `releaseApproved: false`; the other curated models and the release procedure still apply. The checked-in raw-verifier and receipt pins stay empty until their evidence is available and reviewed.
+
 ## Mapika exact-package GPU evidence
 
 From a clean checkout, build and pack once. Install that tarball in a clean consumer and record its absolute paths using `WEB_DECISION_RELEASE_ARCHIVE`, `WEB_DECISION_RELEASE_PACKAGE_DIR`, and `WEB_DECISION_INSTALLED_BUNDLE`. Set `WEB_DECISION_MAPIKA2B_PUBLIC_REPORT` to a JSON path outside the checkout. Leave `WEB_DECISION_MAPIKA2B_SNAPSHOT` unset for release verification.

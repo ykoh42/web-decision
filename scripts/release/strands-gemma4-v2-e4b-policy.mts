@@ -1,0 +1,49 @@
+export const e4bPin = {
+  modelId: 'strands-decider-e4b-gemma4-v2-2611',
+  sourceCommit: '3c0488083eb70968c67f08d737dbeb216c3550fd',
+  archive: {
+    sha256: 'cde1c91762dc5f830d3e429ca8593a00dc40799e6cbf4d2a4c5b874d1c074128',
+    packageTreeSha256: '7d4356b796c5edde1d5bb1fea7dc382b9ddcdd1de8584d6068b639c70a062a0f',
+    bundleSha256: 'd017e5ff4f3ce07363bcf4666913d011cf9b1c235587a128c9753263b7e9dad8',
+    packageVersion: '0.9.0',
+    packageName: 'web-decision'
+  },
+  checkpoint: {
+    repository: 'StrandsAgents/strands-decider-E4B-gemma4-v2-2611',
+    revision: '1717bca732ba4ef8c8c531fbc9875fafaf858811',
+    sha256: '125f1bb17ddcc6806b706675840d706b1fbdef9f75a001ee536ab1657e9d5cfd',
+    firstRangeSha256: '2bd018544a0259ed90256ad6ee499cb71d432b23bacb74989cf1ca10b413b016'
+  },
+  inventorySha256: 'e8b4bfa6aaa72f47a34a81c8ed56001a23b094133473014b2819ff1f881ce8ef',
+  graphSha256: 'bb28d9dbe1c091b9a22bc1ec8889997547f059e0472edecb0c156422763ffdab',
+  native: [
+    {
+      evidenceSha256: '14f1dc624ef6810f049f4862a19d23450d62c08b07cdfa645f257dab0851530e',
+      reportSha256: '2952523cc88b73001c90e3f75154879301712d6f2cdc27b5d02497eddfe06961',
+      wasmSha256: 'bb28d9dbe1c091b9a22bc1ec8889997547f059e0472edecb0c156422763ffdab'
+    },
+    {
+      evidenceSha256: '707554e1cdafdb7ff5461b32e1beb0d62c6d73ccc4b2e748cf276ed1b6b83ea1',
+      reportSha256: '86fd2bca830b32a49c2af5f9a15903e170e6ff950f596226c39dd2095cbccd4a',
+      wasmSha256: 'bb28d9dbe1c091b9a22bc1ec8889997547f059e0472edecb0c156422763ffdab'
+    }
+  ],
+  manifestRawSha256: '820d4c6880dc92da1eebdb0ac9f66edb5881d1ed968ae27f4eb90f3540bc8fe1',
+  scorer: {
+    path: 'dist/strands-gemma4-v2-C_nGAaU6.js',
+    sha256: 'c2c4ddefb5de3ea6253d8e9186188c9c527e02be28bfba8370585c895f1de273'
+  },
+  goldenSha256: 'b12c105e1b917fa7d44f370d4fa55f20516b05bef938bea38445637fc8f2d44a',
+  requests: 490,
+  questions: 1426,
+  offlineRanges: 10196,
+  offlineRangeBytes: 15380227500
+} as const;
+
+export const e4bEvidencePath = 'scripts/release/evidence/gemma4-v2-e4b/' + e4bPin.archive.sha256 + '.json';
+
+/** Only independently reviewed standalone raw verifier programs may issue a local receipt. */
+export const rawVerifierPins: readonly string[] = [];
+
+/** Reviewed digest of the committed receipt made by the local raw verifier. */
+export const reviewedReceiptPins: readonly string[] = [];

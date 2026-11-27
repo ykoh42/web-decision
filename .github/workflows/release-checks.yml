@@ -98,6 +98,9 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Enforce committed model provenance and rights evidence
         run: pnpm run check:model-provenance
+      - name: Check the reviewed exact 0.9 E4B evidence pin
+        if: matrix.node == '24.0.0' && steps.release.outputs.version == '0.9.0'
+        run: node --import tsx scripts/release/strands-gemma4-v2-e4b-release-evidence.mts --check-committed
       - name: Check formatting and lint
         if: matrix.node == '24.0.0'
         env:

@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {
+  assertE4bBrowserProof,
+  assertE4bRawRow,
+  assertE4bShardCoverage,
+  browserEncoding,
+  scoreE4bRows
+} from './strands-gemma4-v2-e4b-browser.mjs';
+import {sha256} from './curated-gpu-evidence.mjs';
+import {e4bPin} from './strands-gemma4-v2-e4b-policy.mjs';
+import {assertE4bReceipt, assertReleaseTree} from './strands-gemma4-v2-e4b-release-evidence.mjs';
+
+function hash(id: number) {
+  return id.toString(16).padStart(64, '0');
+}
+function run(id: number) {
+  return {
+    producerSha256: hash(id),
+    startedSha256: hash(id + 1),
+    completeSha256: hash(id + 2),
+    processSha256: hash(id + 3)
+  };
+}
+
+function shape() {
+  return {
+    schema: 'e4b-v2-raw-browser-verification-v1',
+    encoding: browserEncoding,
+    sourceCommit: e4bPin.sourceCommit,
+    archive: {...e4bPin.archive},
+    scorerSha256: e4bPin.scorer.sha256,
+    browser: 'Chrome/158.0.8127.18',
+    hardware: {fallback: false, vendor: 'apple', architecture: 'metal-3'},
+    checks: {...run(16), requests: 3},
+    offline: {
+      ...run(32),
+      restarted: true,
+      ranges: e4bPin.offlineRanges,
+      bytes: e4bPin.offlineRangeBytes,
+      successfulInferenceHttpResponses: 0
+    },
+    remote: {
+      ...run(48),
+      browserHuggingFace: true,
+      verified206Sha256: e4bPin.checkpoint.firstRangeSha256
+    },
+    shards: [
+      {...run(64), from: 0, to: 144, journalSha256: hash(69), transport: 'hf-broker'},
+      {
+        ...run(80),
+        from: 144,
+        to: 490,
+        journalSha256: hash(85),
+        transport: 'verified-warm-cache',
+        seed: {
+          producerSha256: hash(96),
+          reportSha256: hash(97),
+          processSha256: hash(98),
+          sealSha256: hash(99)
+        }
+      }
+    ]
+  };
+}
+
+test('demands contiguous complete E4B shards in request order', () => {
+  assert.doesNotThrow(() =>
+    assertE4bShardCoverage([
+      {from: 0, to: 144},
+      {from: 144, to: 490}
+    ])
+  );
+  assert.throws(() => assertE4bShardCoverage([]), /No complete/u);
+  assert.throws(() => assertE4bShardCoverage([{from: 0, to: 367}]), /Incomplete/u);
+  assert.throws(
+    () =>
+      assertE4bShardCoverage([
+        {from: 0, to: 144},
+        {from: 145, to: 490}
+      ]),
+    /Missing/u
+  );
+  assert.throws(
+    () =>
+      assertE4bShardCoverage([
+        {from: 0, to: 144},
+        {from: 143, to: 490}
+      ]),
+    /duplicate/u
+  );
+  assert.throws(() => assertE4bShardCoverage([{from: 0, to: 491}]), /bounds/u);
+});
+
+test('checks browser proof scopes independently and rejects archive substitution', () => {
+  const original = shape();
+  assert.doesNotThrow(() => assertE4bBrowserProof(original));
+  assert.throws(() => assertE4bBrowserProof({...original, archive: {...original.archive, sha256: hash(1)}}));
+  assert.throws(() => assertE4bBrowserProof({...original, sourceCommit: hash(2)}));
+  assert.throws(() => assertE4bBrowserProof({...original, hardware: {...original.hardware, fallback: true}}));
+  assert.throws(() => assertE4bBrowserProof({...original, offline: {...original.offline, restarted: false}}));
+  assert.throws(() => assertE4bBrowserProof({...original, offline: {...original.offline, ranges: 9168}}));
+  assert.throws(() =>
+    assertE4bBrowserProof({...original, offline: {...original.offline, successfulInferenceHttpResponses: 1}})
+  );
+  assert.throws(
+    () => assertE4bBrowserProof({...original, remote: {...original.remote, browserHuggingFace: false}}),
+    /separate/u
+  );
+  assert.throws(
+    () =>
+      assertE4bBrowserProof({
+        ...original,
+        remote: {
+          ...original.remote,
+          verified206Sha256: '9ac40ad805620982e981f0205e131dc082fcebf4322d293f0ce9d0b0bf22707e'
+        }
+      }),
+    /pinned first 4 MiB/u
+  );
+});
+
+test('rejects cache reuse without seed evidence and reused browser process receipts', () => {
+  const original = shape();
+  const [cold, warm] = original.shards;
+  assert.throws(() => assertE4bBrowserProof({...original, shards: [cold, {...warm, seed: undefined}]}));
+  assert.throws(() => assertE4bBrowserProof({...original, shards: [cold, {...warm, seed: run(96)}]}));
+  assert.throws(
+    () => assertE4bBrowserProof({...original, shards: [cold, {...warm, processSha256: cold!.processSha256}]}),
+    /Duplicate browser process/u
+  );
+  assert.throws(
+    () =>
+      assertE4bBrowserProof({
+        ...original,
+        offline: {...original.offline, completeSha256: original.checks.completeSha256}
+      }),
+    /reused/u
+  );
+});
+
+test('refuses native-only, fabricated authority or substituted golden data', () => {
+  assert.throws(() => assertE4bReceipt({status: 'native-verified-browser-evidence-pending'}));
+  const receipt = {
+    modelId: e4bPin.modelId,
+    sourceCommit: e4bPin.sourceCommit,
+    archive: e4bPin.archive,
+    status: 'reviewable-exact-e4b-model-evidence',
+    releaseApproved: false,
+    native: e4bPin.native,
+    browser: {proof: shape(), verifierSha256: hash(10)}
+  };
+  assert.throws(() => assertE4bReceipt(receipt), /Unknown raw E4B browser verifier/u);
+  assert.throws(() => assertE4bReceipt({...receipt, native: [e4bPin.native[0]]}), /original independent native/u);
+  assert.throws(() => scoreE4bRows(Buffer.from('{}\n'), Buffer.from('{}\n'), []));
+});
+
+test('permits the release test registration and rejects changes to package build inputs', () => {
+  const before = {scripts: {'test:quality:release': 'node --test test.mts tests/browser/a.mts', build: 'build'}};
+  const after = structuredClone(before);
+  after.scripts['test:quality:release'] =
+    'node --test test.mts scripts/release/strands-gemma4-v2-e4b-release-evidence.test.mts tests/browser/a.mts';
+  const git =
+    (current: typeof after, artifact = '') =>
+    (...args: string[]) => {
+      if (args[0] === 'merge-base') return Buffer.alloc(0);
+      if (args[0] === 'diff') return Buffer.from(artifact);
+      return Buffer.from(JSON.stringify(args[2] === 'HEAD:package.json' ? current : before));
+    };
+  assert.doesNotThrow(() => assertReleaseTree(git(after)));
+  assert.throws(() => assertReleaseTree(git(before)), /must run in release quality CI/u);
+  assert.throws(() => assertReleaseTree(git(after, 'packages/web-decision/dist/index.js')), /exact tested package/u);
+  assert.throws(
+    () => assertReleaseTree(git({scripts: {...after.scripts, build: 'modified'}})),
+    /root package build inputs differ/u
+  );
+});
+
+test('requires original request binding and exact canonical raw E4B JSONL', () => {
+  const reference = {request: {state: 'small'}, questions: {q: {codes: ['C', 'D'], probabilities: [0.5, 0.5]}}};
+  const original = JSON.stringify(reference);
+  const candidate = JSON.stringify({
+    line: 0,
+    goldenRowSha256: sha256(Buffer.from(original)),
+    requestSha256: sha256(Buffer.from(JSON.stringify(reference.request))),
+    questions: reference.questions
+  });
+  assert.doesNotThrow(() => assertE4bRawRow(original, candidate, 0));
+  assert.throws(
+    () => assertE4bRawRow(original, candidate.replace('{"line":0', '{"line":0,"line":0'), 0),
+    /exact producer encoding/u
+  );
+  assert.throws(() => assertE4bRawRow(original, candidate, 1));
+  assert.throws(() => assertE4bRawRow(original, candidate.replace('[0.5,0.5]', '[0.5,0.25]'), 0));
+});

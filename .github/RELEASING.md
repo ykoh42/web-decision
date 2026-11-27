@@ -17,6 +17,10 @@ Release only curated models whose TVM artifacts and behavior have been verified.
 
 Review the candidate and evidence before creating a tag or publishing. Publish the exact archive that passed verification.
 
+## 0.9.0 archive identity
+
+Use the reviewed clean source `3c0488083eb70968c67f08d737dbeb216c3550fd` and verify the exact archive digest `cde1c91762dc5f830d3e429ca8593a00dc40799e6cbf4d2a4c5b874d1c074128`. Follow the [E4B evidence procedure](../scripts/release/RELEASE-EVIDENCE.md#gemma-4-e4b-v2-evidence-for-090) and review exact-package evidence for every included model before tagging. The tag CI checks the committed E4B receipt; the original browser and independent native evidence are verified locally against the original archive.
+
 ## 0.8.0 archive identity
 
 The GPU-tested package was built from `4bf2d93e9234bebb8007e6256e0bfa1d822bc0d5`. Before publishing, verify the original archive itself:
