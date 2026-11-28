@@ -235,6 +235,27 @@ test('permits one already-registered E4B gate test without weakening the source 
   );
 });
 
+test('source-only release documentation does not mask a changed package file', () => {
+  const script = 'node --test scripts/release/strands-gemma4-v2-e4b-release-evidence.test.mts tests/browser/a.mts';
+  const packageJson = {scripts: {'test:quality:release': script, build: 'build'}};
+  const git =
+    (changes: string[]) =>
+    (...args: string[]) => {
+      if (args[0] === 'merge-base') return Buffer.alloc(0);
+      if (args[0] !== 'diff') return Buffer.from(JSON.stringify(packageJson));
+      const paths = args.slice(args.indexOf('--') + 1);
+      const covered = changes.filter((change) =>
+        paths.some((path) => change === path || change.startsWith(path + '/'))
+      );
+      return Buffer.from(covered.join('\0'));
+    };
+  assert.doesNotThrow(() => assertReleaseTree(git(['.github/RELEASING.md'])));
+  assert.throws(
+    () => assertReleaseTree(git(['.github/RELEASING.md', 'packages/web-decision/src/changed.mts'])),
+    /exact tested package/u
+  );
+});
+
 test('requires original request binding and exact canonical raw E4B JSONL', () => {
   const reference = {request: {state: 'small'}, questions: {q: {codes: ['C', 'D'], probabilities: [0.5, 0.5]}}};
   const original = JSON.stringify(reference);
