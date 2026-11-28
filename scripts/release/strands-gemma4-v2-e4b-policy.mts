@@ -16,11 +16,11 @@ export const e4bPin = {
   modelId: 'strands-decider-e4b-gemma4-v2-2611',
   tvmVersion: '0.27.0.post1',
   tvmRevision: '7b5acb32bd271342a24130f4ef439ff6c2e52c6c',
-  sourceCommit: '3c0488083eb70968c67f08d737dbeb216c3550fd',
+  sourceCommit: '2809b3a9c76fabe754b0b652f0078016eb635936',
   archive: {
-    sha256: 'cde1c91762dc5f830d3e429ca8593a00dc40799e6cbf4d2a4c5b874d1c074128',
-    packageTreeSha256: '7d4356b796c5edde1d5bb1fea7dc382b9ddcdd1de8584d6068b639c70a062a0f',
-    bundleSha256: 'd017e5ff4f3ce07363bcf4666913d011cf9b1c235587a128c9753263b7e9dad8',
+    sha256: 'df62de77c3439fcff59aeafe6f8303f2252b3e904d64c7bcc85e8832cc41623b',
+    packageTreeSha256: '2241fb7b001a2024bcf2a1561abde63ff4923eb3f6b019d750f48b5c225146b9',
+    bundleSha256: '3b5288b190d45cfe5457040dd5a8a5a3cf5a928a898b42be2e7adf52ca6580c8',
     packageVersion: '0.9.0',
     packageName: 'web-decision'
   },
@@ -46,8 +46,8 @@ export const e4bPin = {
   ],
   manifestRawSha256: '820d4c6880dc92da1eebdb0ac9f66edb5881d1ed968ae27f4eb90f3540bc8fe1',
   scorer: {
-    path: 'dist/strands-gemma4-v2-C_nGAaU6.js',
-    sha256: 'c2c4ddefb5de3ea6253d8e9186188c9c527e02be28bfba8370585c895f1de273'
+    path: 'dist/strands-gemma4-v2-CAeirUvs.js',
+    sha256: '8817d2a6ca114e1dedf9cf6a83b93b903b3b52d0c14339a135e33c2916513d7b'
   },
   goldenSha256: 'b12c105e1b917fa7d44f370d4fa55f20516b05bef938bea38445637fc8f2d44a',
   cohort: e4bCohort,

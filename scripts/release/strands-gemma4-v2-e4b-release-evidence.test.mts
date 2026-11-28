@@ -9,7 +9,7 @@ import {
   scoreE4bRows
 } from './strands-gemma4-v2-e4b-browser.mjs';
 import {sha256} from './curated-gpu-evidence.mjs';
-import {e4bCohort, e4bPin} from './strands-gemma4-v2-e4b-policy.mjs';
+import {e4bCohort, e4bPin, rawVerifierPins, reviewedReceiptPins} from './strands-gemma4-v2-e4b-policy.mjs';
 import {readPinnedGemma4V2Subset} from './strands-gemma4-v2-conformance.mjs';
 import {assertE4bReceipt, assertReleaseTree} from './strands-gemma4-v2-e4b-release-evidence.mjs';
 
@@ -125,6 +125,26 @@ test('checks browser proof scopes independently and rejects archive substitution
       }),
     /pinned first 4 MiB/u
   );
+});
+
+test('rejects earlier cde1 source, archive, package tree, bundle and scorer evidence', () => {
+  const original = shape();
+  const old = {
+    source: '3c0488083eb70968c67f08d737dbeb216c3550fd',
+    archive: 'cde1c91762dc5f830d3e429ca8593a00dc40799e6cbf4d2a4c5b874d1c074128',
+    tree: '7d4356b796c5edde1d5bb1fea7dc382b9ddcdd1de8584d6068b639c70a062a0f',
+    bundle: 'd017e5ff4f3ce07363bcf4666913d011cf9b1c235587a128c9753263b7e9dad8',
+    scorer: 'c2c4ddefb5de3ea6253d8e9186188c9c527e02be28bfba8370585c895f1de273'
+  };
+  assert.throws(() => assertE4bBrowserProof({...original, sourceCommit: old.source}));
+  assert.throws(() => assertE4bBrowserProof({...original, archive: {...original.archive, sha256: old.archive}}));
+  assert.throws(() =>
+    assertE4bBrowserProof({...original, archive: {...original.archive, packageTreeSha256: old.tree}})
+  );
+  assert.throws(() => assertE4bBrowserProof({...original, archive: {...original.archive, bundleSha256: old.bundle}}));
+  assert.throws(() => assertE4bBrowserProof({...original, scorerSha256: old.scorer}));
+  assert.deepEqual(rawVerifierPins, []);
+  assert.deepEqual(reviewedReceiptPins, []);
 });
 
 test('rejects cache reuse without seed evidence and reused browser process receipts', () => {
