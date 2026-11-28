@@ -7,7 +7,13 @@ import {gitEnvironmentFor} from '../git-worktree-environment.mjs';
 import {record, sha256} from './curated-gpu-evidence.mjs';
 import {assertE4bBrowserProof, verifyE4bBrowser} from './strands-gemma4-v2-e4b-browser.mjs';
 import {verifyE4bNative} from './strands-gemma4-v2-e4b-native.mjs';
-import {e4bEvidencePath, e4bPin, rawVerifierPins, reviewedReceiptPins} from './strands-gemma4-v2-e4b-policy.mjs';
+import {
+  e4bCohort,
+  e4bEvidencePath,
+  e4bPin,
+  rawVerifierPins,
+  reviewedReceiptPins
+} from './strands-gemma4-v2-e4b-policy.mjs';
 
 function assertDigest(value: unknown) {
   assert.match(typeof value === 'string' ? value : '', /^[a-f0-9]{64}$/u);
@@ -53,7 +59,8 @@ export function assertE4bReceipt(value: unknown) {
   assertE4bBrowserProof(browser.proof);
   assertDigest(browser.journalSha256);
   const metrics = record(browser.metrics, 'Official E4B metrics are missing.');
-  assert.equal(metrics.questions, e4bPin.questions);
+  assert.equal(metrics.questions, e4bCohort.questions);
+  assert.deepEqual(metrics.cohort, e4bCohort, 'Declared E4B score scope differs.');
   assert.equal(metrics.meetsUpstreamMetricThresholds, true);
   const {top1Agreement, meanAbsDp} = metrics;
   assert.ok(typeof top1Agreement === 'number' && top1Agreement >= 0.98 && top1Agreement <= 1);

@@ -4,7 +4,7 @@ import {lstat, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {record, sha256} from './curated-gpu-evidence.mjs';
-import {e4bPin, rawVerifierPins} from './strands-gemma4-v2-e4b-policy.mjs';
+import {e4bCohort, e4bPin, rawVerifierPins} from './strands-gemma4-v2-e4b-policy.mjs';
 import {
   assertGemmaV2RawProbabilities,
   gemma4V2Agreement,
@@ -15,14 +15,18 @@ export const browserEncoding = 'chromium-cdp-unrounded-fp32';
 export type Span = {from: number; to: number};
 
 export function assertE4bShardCoverage(shards: readonly Span[]) {
-  assert.ok(shards.length > 0 && shards.length <= e4bPin.requests, 'No complete E4B shards supplied.');
+  assert.ok(shards.length > 0 && shards.length <= e4bCohort.requests, 'No complete E4B shards supplied.');
   let next = 0;
+  let range = 0;
   for (const {from, to} of shards) {
+    const interval = e4bCohort.ranges[range];
+    assert.ok(interval, 'Unexpected E4B shard beyond the declared subset.');
     assert.equal(from, next, 'Missing, duplicate or out-of-order E4B shard.');
-    assert.ok(Number.isSafeInteger(to) && to > from && to <= e4bPin.requests, 'Invalid E4B shard bounds.');
-    next = to;
+    assert.ok(Number.isSafeInteger(to) && to > from && to <= interval.to, 'Invalid E4B shard bounds.');
+    if (to === interval.to) range++;
+    next = to === interval.to ? (e4bCohort.ranges[range]?.from ?? to) : to;
   }
-  assert.equal(next, e4bPin.requests, 'Incomplete E4B corpus.');
+  assert.equal(range, e4bCohort.ranges.length, 'Incomplete E4B declared subset.');
 }
 
 type RawRow = {
@@ -36,15 +40,23 @@ type SeedProof = {producerSha256: string; reportSha256: string; processSha256: s
 type ShardProof = Span &
   Proof & {journalSha256: string; transport: 'hf-broker' | 'verified-warm-cache'; seed?: SeedProof};
 type BrowserProof = {
-  schema: 'e4b-v2-raw-browser-verification-v1';
+  schema: 'e4b-v2-declared-subset-browser-verification-v2';
+  cohort: typeof e4bCohort;
   encoding: typeof browserEncoding;
   sourceCommit: string;
   archive: typeof e4bPin.archive;
   scorerSha256: string;
   browser: string;
   hardware: {fallback: false; vendor: string; architecture: string};
-  checks: Proof & {requests: 3};
-  offline: Proof & {restarted: true; ranges: number; bytes: number; successfulInferenceHttpResponses: 0};
+  checks: Proof & {requests: 3; transport: 'seeded-warm-checks'; seed: SeedProof};
+  offline: Proof & {
+    transport: 'seeded-warm-offline-restart';
+    seed: SeedProof;
+    restarted: true;
+    ranges: number;
+    bytes: number;
+    successfulInferenceHttpResponses: 0;
+  };
   remote: Proof & {browserHuggingFace: true; verified206Sha256: string};
   shards: ShardProof[];
 };
@@ -67,7 +79,8 @@ function assertSeedProof(value: SeedProof) {
 
 export function assertE4bBrowserProof(value: unknown): BrowserProof {
   const proof = record(value, 'Missing raw E4B browser verification.') as unknown as BrowserProof;
-  assert.equal(proof.schema, 'e4b-v2-raw-browser-verification-v1');
+  assert.equal(proof.schema, 'e4b-v2-declared-subset-browser-verification-v2');
+  assert.deepEqual(proof.cohort, e4bCohort, 'Incorrect E4B cohort scope or selection.');
   assert.equal(proof.encoding, browserEncoding);
   assert.equal(proof.sourceCommit, e4bPin.sourceCommit);
   assert.deepEqual(proof.archive, e4bPin.archive);
@@ -78,7 +91,11 @@ export function assertE4bBrowserProof(value: unknown): BrowserProof {
   assert.doesNotMatch(proof.hardware.vendor + proof.hardware.architecture, /software|swiftshader|llvmpipe|lavapipe/iu);
   assertProof(proof.checks);
   assert.equal(proof.checks.requests, 3);
+  assert.equal(proof.checks.transport, 'seeded-warm-checks');
+  assertSeedProof(proof.checks.seed);
   assertProof(proof.offline);
+  assert.equal(proof.offline.transport, 'seeded-warm-offline-restart');
+  assertSeedProof(proof.offline.seed);
   assert.equal(proof.offline.restarted, true);
   assert.equal(proof.offline.ranges, e4bPin.offlineRanges);
   assert.equal(proof.offline.bytes, e4bPin.offlineRangeBytes);
@@ -173,21 +190,23 @@ export function scoreE4bRows(golden: Uint8Array, journal: Uint8Array, shards: re
   assertE4bShardCoverage(shards);
   const original = parseLines(golden);
   const observed = parseLines(journal);
-  assert.equal(original.length, e4bPin.requests);
-  assert.equal(observed.length, e4bPin.requests);
-  for (const shard of shards) {
-    const bytes = Buffer.from(observed.slice(shard.from, shard.to).join('\n') + '\n');
-    assert.equal(sha256(bytes), shard.journalSha256, 'Combined raw rows do not match the original shard journal.');
-  }
-  const reference = readGemmaCandidate(
-    Buffer.from(original.map((row, line) => assertE4bRawRow(row, observed[line]!, line)).join('\n'))
-  );
+  assert.equal(original.length, e4bCohort.sourceRequests);
+  assert.equal(observed.length, e4bCohort.requests);
+  let offset = 0;
+  const checked = shards.flatMap(({from, to, journalSha256}) => {
+    const rows = observed.slice(offset, offset + to - from);
+    offset += to - from;
+    const bytes = Buffer.from(rows.join('\n') + '\n');
+    assert.equal(sha256(bytes), journalSha256, 'Combined raw rows do not match the original shard journal.');
+    return rows.map((row, index) => assertE4bRawRow(original[from + index]!, row, from + index));
+  });
+  const reference = readGemmaCandidate(Buffer.from(checked.join('\n')));
   const candidate = readGemmaCandidate(journal);
   assertGemmaV2RawProbabilities(candidate);
   const metrics = gemma4V2Agreement(reference, candidate);
-  assert.equal(metrics.questions, e4bPin.questions);
+  assert.equal(metrics.questions, e4bCohort.questions);
   assert.equal(metrics.meetsUpstreamMetricThresholds, true);
-  return metrics;
+  return {...metrics, cohort: e4bCohort};
 }
 
 export async function verifyE4bBrowser(input: {

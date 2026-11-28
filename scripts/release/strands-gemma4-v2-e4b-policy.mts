@@ -1,3 +1,17 @@
+export const e4bCohort = {
+  scope: 'declared-subset',
+  selectionSha256: '9dde7b0e7d4bbc3ccfb40fbe474d5b52eae7b365a321eebe8eff87675b1d8e27',
+  ranges: [
+    {from: 0, to: 300},
+    {from: 430, to: 490}
+  ],
+  requests: 360,
+  questions: 1066,
+  sourceRequests: 490,
+  sourceQuestions: 1426,
+  omitted: {from: 300, to: 430, requests: 130, questions: 360}
+} as const;
+
 export const e4bPin = {
   modelId: 'strands-decider-e4b-gemma4-v2-2611',
   sourceCommit: '3c0488083eb70968c67f08d737dbeb216c3550fd',
@@ -34,8 +48,7 @@ export const e4bPin = {
     sha256: 'c2c4ddefb5de3ea6253d8e9186188c9c527e02be28bfba8370585c895f1de273'
   },
   goldenSha256: 'b12c105e1b917fa7d44f370d4fa55f20516b05bef938bea38445637fc8f2d44a',
-  requests: 490,
-  questions: 1426,
+  cohort: e4bCohort,
   offlineRanges: 10196,
   offlineRangeBytes: 15380227500
 } as const;

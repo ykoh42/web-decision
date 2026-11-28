@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {
   assertE4bBrowserProof,
@@ -8,7 +9,8 @@ import {
   scoreE4bRows
 } from './strands-gemma4-v2-e4b-browser.mjs';
 import {sha256} from './curated-gpu-evidence.mjs';
-import {e4bPin} from './strands-gemma4-v2-e4b-policy.mjs';
+import {e4bCohort, e4bPin} from './strands-gemma4-v2-e4b-policy.mjs';
+import {readPinnedGemma4V2Subset} from './strands-gemma4-v2-conformance.mjs';
 import {assertE4bReceipt, assertReleaseTree} from './strands-gemma4-v2-e4b-release-evidence.mjs';
 
 function hash(id: number) {
@@ -24,17 +26,21 @@ function run(id: number) {
 }
 
 function shape() {
+  const seed = {producerSha256: hash(96), reportSha256: hash(97), processSha256: hash(98), sealSha256: hash(99)};
   return {
-    schema: 'e4b-v2-raw-browser-verification-v1',
+    schema: 'e4b-v2-declared-subset-browser-verification-v2',
+    cohort: e4bCohort,
     encoding: browserEncoding,
     sourceCommit: e4bPin.sourceCommit,
     archive: {...e4bPin.archive},
     scorerSha256: e4bPin.scorer.sha256,
     browser: 'Chrome/158.0.8127.18',
     hardware: {fallback: false, vendor: 'apple', architecture: 'metal-3'},
-    checks: {...run(16), requests: 3},
+    checks: {...run(16), requests: 3, transport: 'seeded-warm-checks', seed},
     offline: {
       ...run(32),
+      transport: 'seeded-warm-offline-restart',
+      seed,
       restarted: true,
       ranges: e4bPin.offlineRanges,
       bytes: e4bPin.offlineRangeBytes,
@@ -46,55 +52,56 @@ function shape() {
       verified206Sha256: e4bPin.checkpoint.firstRangeSha256
     },
     shards: [
-      {...run(64), from: 0, to: 144, journalSha256: hash(69), transport: 'hf-broker'},
+      {...run(64), from: 0, to: 300, journalSha256: hash(69), transport: 'hf-broker'},
       {
         ...run(80),
-        from: 144,
+        from: 430,
         to: 490,
         journalSha256: hash(85),
         transport: 'verified-warm-cache',
-        seed: {
-          producerSha256: hash(96),
-          reportSha256: hash(97),
-          processSha256: hash(98),
-          sealSha256: hash(99)
-        }
+        seed
       }
     ]
   };
 }
 
-test('demands contiguous complete E4B shards in request order', () => {
-  assert.doesNotThrow(() =>
-    assertE4bShardCoverage([
-      {from: 0, to: 144},
-      {from: 144, to: 490}
-    ])
+test('matches the same pinned choice of physical rows as the E2B release', () => {
+  const prior = readFileSync(new URL('../../tests/fixtures/strands-gemma4-v2-official-subset.json', import.meta.url));
+  const rows = readPinnedGemma4V2Subset(prior);
+  assert.equal(sha256(prior), e4bCohort.selectionSha256);
+  assert.deepEqual(
+    rows,
+    e4bCohort.ranges.flatMap(({from, to}) => Array.from({length: to - from}, (_, i) => from + i))
   );
+  assert.equal(rows.length, 360);
+});
+
+test('requires exact selected spans and rejects missing, repeated, reordered and omitted rows', () => {
+  const first = {from: 0, to: 100};
+  const middle = {from: 100, to: 300};
+  const last = {from: 430, to: 490};
+  assert.doesNotThrow(() => assertE4bShardCoverage([first, middle, last]));
   assert.throws(() => assertE4bShardCoverage([]), /No complete/u);
-  assert.throws(() => assertE4bShardCoverage([{from: 0, to: 367}]), /Incomplete/u);
-  assert.throws(
-    () =>
-      assertE4bShardCoverage([
-        {from: 0, to: 144},
-        {from: 145, to: 490}
-      ]),
-    /Missing/u
-  );
-  assert.throws(
-    () =>
-      assertE4bShardCoverage([
-        {from: 0, to: 144},
-        {from: 143, to: 490}
-      ]),
-    /duplicate/u
-  );
-  assert.throws(() => assertE4bShardCoverage([{from: 0, to: 491}]), /bounds/u);
+  assert.throws(() => assertE4bShardCoverage([first, middle]), /Incomplete/u);
+  assert.throws(() => assertE4bShardCoverage([first, first, middle, last]), /duplicate/u);
+  assert.throws(() => assertE4bShardCoverage([middle, first, last]), /out-of-order/u);
+  assert.throws(() => assertE4bShardCoverage([first, {...middle, to: 490}]), /bounds/u);
+  assert.throws(() => assertE4bShardCoverage([first, middle, {...last, from: 429}]), /Missing/u);
+  assert.throws(() => assertE4bShardCoverage([first, middle, {...last, to: 489}]), /Incomplete/u);
+  assert.throws(() => assertE4bShardCoverage([{from: 0, to: 490}]), /bounds/u);
 });
 
 test('checks browser proof scopes independently and rejects archive substitution', () => {
   const original = shape();
   assert.doesNotThrow(() => assertE4bBrowserProof(original));
+  assert.throws(() => assertE4bBrowserProof({...original, schema: 'e4b-v2-raw-browser-verification-v1'}));
+  assert.throws(() => assertE4bBrowserProof({...original, cohort: {...e4bCohort, scope: 'full-corpus'}}), /cohort/u);
+  assert.throws(() =>
+    assertE4bBrowserProof({
+      ...original,
+      archive: {...original.archive, sha256: '69574de135185770ba825f58b4ce294b0d2e0189a72a22e4dd8ba7e030b6a923'}
+    })
+  );
   assert.throws(() => assertE4bBrowserProof({...original, archive: {...original.archive, sha256: hash(1)}}));
   assert.throws(() => assertE4bBrowserProof({...original, sourceCommit: hash(2)}));
   assert.throws(() => assertE4bBrowserProof({...original, hardware: {...original.hardware, fallback: true}}));
@@ -122,6 +129,11 @@ test('checks browser proof scopes independently and rejects archive substitution
 
 test('rejects cache reuse without seed evidence and reused browser process receipts', () => {
   const original = shape();
+  for (const lane of ['checks', 'offline'] as const) {
+    assert.throws(() => assertE4bBrowserProof({...original, [lane]: {...original[lane], seed: undefined}}));
+    assert.throws(() => assertE4bBrowserProof({...original, [lane]: {...original[lane], seed: run(96)}}));
+    assert.throws(() => assertE4bBrowserProof({...original, [lane]: {...original[lane], transport: 'hf-broker'}}));
+  }
   const [cold, warm] = original.shards;
   assert.throws(() => assertE4bBrowserProof({...original, shards: [cold, {...warm, seed: undefined}]}));
   assert.throws(() => assertE4bBrowserProof({...original, shards: [cold, {...warm, seed: run(96)}]}));
