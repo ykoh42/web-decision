@@ -14,6 +14,8 @@ export const e4bCohort = {
 
 export const e4bPin = {
   modelId: 'strands-decider-e4b-gemma4-v2-2611',
+  tvmVersion: '0.27.0.post1',
+  tvmRevision: '7b5acb32bd271342a24130f4ef439ff6c2e52c6c',
   sourceCommit: '3c0488083eb70968c67f08d737dbeb216c3550fd',
   archive: {
     sha256: 'cde1c91762dc5f830d3e429ca8593a00dc40799e6cbf4d2a4c5b874d1c074128',

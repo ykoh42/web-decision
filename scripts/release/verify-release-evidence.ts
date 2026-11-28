@@ -6,6 +6,7 @@ import {lstat, readFile, readdir, realpath} from 'node:fs/promises';
 import {basename, dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {verifyTvmBuildEvidence} from './tvm-build-evidence.ts';
+import {loadTvmPin} from './tvm-provenance-pin.mjs';
 import {
   assertKananaCurrentEvidenceRun,
   KANANA_CONVERSION_CONFIG_PATH,
@@ -2101,19 +2102,12 @@ export async function verifyReleaseEvidence(options: ReleaseEvidenceOptions): Pr
   const buildModels = await Promise.all(
     models.map(async (model) => {
       const manifest: unknown = JSON.parse(await readFile(join(sourceRoot, model.manifestPath), 'utf8'));
-      fail(
-        typeof manifest === 'object' &&
-          manifest !== null &&
-          !Array.isArray(manifest) &&
-          'tvmVersion' in manifest &&
-          typeof manifest.tvmVersion === 'string',
-        `No TVM version is recorded for ${model.modelId}.`
-      );
       assert.equal(canonicalSha256(manifest), model.manifestSha256, `Source manifest changed for ${model.modelId}.`);
+      const tvm = await loadTvmPin(root, model.modelId);
       const sourceArtifacts = Object.fromEntries(
         model.bundledRuntimeFiles.map(({manifestName, sourcePath}) => [manifestName, join(sourceRoot, sourcePath)])
       );
-      return {...model, tvmVersion: manifest.tvmVersion, sourceArtifacts};
+      return {...model, ...tvm, sourceArtifacts};
     })
   );
   const forbiddenRoots = [sourceRoot, options.installedPackagePath];

@@ -11,7 +11,7 @@ const artifactDirectory = 'assets/strands-gemma4-v2-e4b';
 const recipe = 'scripts/strands/gemma4_v2/build_e4b_artifacts.py';
 const rebuildSource = '1e5715b47fb92b56c0556227140b230e4b25eb3b';
 const rebuildArchive = 'd71873c21d233554c01b17d67b854b3af96db0507e02263e9ddc17d7d9e782d6';
-const tvmRevision = '7b5acb32bd271342a24130f4ef439ff6c2e52c6c';
+const tvmRevision = e4bPin.tvmRevision;
 const paths = [
   'scripts/strands/gemma4_v2',
   'packages/web-decision/' + artifactDirectory,
@@ -87,7 +87,7 @@ async function verifyRebuild(
       {
         modelId: e4bPin.modelId,
         manifestFiles: files,
-        tvmVersion: '0.27.0.post1',
+        tvmVersion: e4bPin.tvmVersion,
         tvmSourceRevision: tvmRevision,
         sourceArtifacts: {'graph.wasm': join(assets, 'graph.wasm')},
         reportRequirements: {
