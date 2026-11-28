@@ -19,7 +19,7 @@ Review the candidate and evidence before creating a tag or publishing. Publish t
 
 ## 0.9.0 archive identity
 
-Use the clean candidate source `2809b3a9c76fabe754b0b652f0078016eb635936` and verify the exact archive digest `df62de77c3439fcff59aeafe6f8303f2252b3e904d64c7bcc85e8832cc41623b`. Browser GPU evidence for this archive remains pending; earlier `cde1c917…` results apply only to that earlier archive. Follow the [E4B evidence procedure](../scripts/release/RELEASE-EVIDENCE.md#gemma-4-e4b-v2-evidence-for-090) and review exact-package evidence for every included model before tagging. The tag CI checks the committed E4B receipt; the original browser and independent native evidence are verified locally against the original archive.
+Use the clean candidate source `e5c41c0795e75999ff158fa0923e43767c21a18f` and verify the exact archive digest `0a6e933f65d0f3677e20cdc54acb8ae2a20439004de12a3190462292d2c0278b`. The independent E4B native builds have been bound locally to this candidate; exact-package browser GPU evidence and tag CI remain pending. Earlier `df62de77…` and `cde1c917…` browser results apply only to their respective archives. Update the E4B verifier's source-only candidate pins before following the [E4B evidence procedure](../scripts/release/RELEASE-EVIDENCE.md#gemma-4-e4b-v2-evidence-for-090), and review exact-package evidence for every included model before tagging. The tag CI checks the committed E4B receipt; the original browser and independent native evidence are verified locally against the original archive.
 
 ## 0.8.0 archive identity
 
