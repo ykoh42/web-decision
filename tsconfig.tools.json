@@ -34,6 +34,7 @@
     "scripts/ci/uncovered-files.ts",
     "scripts/ci/uncovered-files.test.ts",
     "scripts/ci/temporary-directories.ts",
+    "scripts/ci/temporary-directories.test.ts",
     "scripts/release/strands-gemma4-v2-e4b-*.mts",
     "tools/kev-converter/reports/kev-attention-grid-webgpu-synthetic-harness.ts",
     "packages/web-decision/test/fixtures/kev-loader/state.ts",

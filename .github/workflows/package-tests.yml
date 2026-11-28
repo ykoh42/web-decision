@@ -187,6 +187,8 @@ jobs:
             -j4 src/tvmjs_runtime_wasi.js
       - name: Install workspace
         run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Test package consumer cleanup
+        run: node --import tsx --test scripts/ci/temporary-directories.test.ts
       - name: Check formatting and lint
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
