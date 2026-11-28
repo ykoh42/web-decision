@@ -188,6 +188,33 @@ test('permits the release test registration and rejects changes to package build
   );
 });
 
+test('permits one already-registered E4B gate test without weakening the source guard', () => {
+  const gate = 'scripts/release/strands-gemma4-v2-e4b-release-evidence.test.mts';
+  const original = {scripts: {'test:quality:release': `node --test ${gate} tests/browser/a.mts`, build: 'build'}};
+  const git =
+    (before: typeof original, after: typeof original, artifact = '') =>
+    (...args: string[]) => {
+      if (args[0] === 'merge-base') return Buffer.alloc(0);
+      if (args[0] === 'diff') return Buffer.from(artifact);
+      return Buffer.from(JSON.stringify(args[2] === 'HEAD:package.json' ? after : before));
+    };
+  assert.doesNotThrow(() => assertReleaseTree(git(original, structuredClone(original))));
+  const missing = structuredClone(original);
+  missing.scripts['test:quality:release'] = 'node --test tests/browser/a.mts';
+  assert.throws(() => assertReleaseTree(git(original, missing)), /must run in release quality CI/u);
+  const duplicate = structuredClone(original);
+  duplicate.scripts['test:quality:release'] += ` ${gate}`;
+  assert.throws(() => assertReleaseTree(git(original, duplicate)), /must run in release quality CI/u);
+  assert.throws(() => assertReleaseTree(git(duplicate, duplicate)), /exactly once/u);
+  const changed = structuredClone(original);
+  changed.scripts.build = 'modified';
+  assert.throws(() => assertReleaseTree(git(original, changed)), /root package build inputs differ/u);
+  assert.throws(
+    () => assertReleaseTree(git(original, original, 'packages/web-decision/dist/index.js')),
+    /exact tested package/u
+  );
+});
+
 test('requires original request binding and exact canonical raw E4B JSONL', () => {
   const reference = {request: {state: 'small'}, questions: {q: {codes: ['C', 'D'], probabilities: [0.5, 0.5]}}};
   const original = JSON.stringify(reference);

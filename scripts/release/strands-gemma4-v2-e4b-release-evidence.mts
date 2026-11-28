@@ -85,8 +85,13 @@ export function assertReleaseTree(git: (...args: string[]) => Buffer) {
   assert.equal(artifacts.length, 0, '0.9 source differs from the exact tested package.');
   const before = JSON.parse(git('cat-file', 'blob', e4bPin.sourceCommit + ':package.json').toString());
   const after = JSON.parse(git('cat-file', 'blob', 'HEAD:package.json').toString());
-  const test = ' scripts/release/strands-gemma4-v2-e4b-release-evidence.test.mts';
-  const command = before.scripts['test:quality:release'].replace(' tests/browser/', test + ' tests/browser/');
+  const test = 'scripts/release/strands-gemma4-v2-e4b-release-evidence.test.mts';
+  const previous = before.scripts['test:quality:release'];
+  const registrations = (command: string) => command.split(/\s+/u).filter((argument) => argument === test).length;
+  assert.ok(registrations(previous) <= 1, 'The E4B gate test must run exactly once in release quality CI.');
+  const command =
+    registrations(previous) === 1 ? previous : previous.replace(' tests/browser/', ` ${test} tests/browser/`);
+  assert.equal(registrations(command), 1, 'The E4B gate test must run in release quality CI.');
   assert.equal(after.scripts['test:quality:release'], command, 'The E4B gate test must run in release quality CI.');
   after.scripts['test:quality:release'] = before.scripts['test:quality:release'];
   assert.deepEqual(after, before, 'The root package build inputs differ from the tested source.');
