@@ -158,9 +158,12 @@ test('renders internal whitespace without quadratic delay', () => {
   const program = `import {renderStrandsV2} from ${JSON.stringify(source)};
     const tokenizer = {encode: () => ({ids: []})};
     const state = 'a' + ' '.repeat(65536) + 'b';
-    for (let i = 0; i < 3; i++) renderStrandsV2({state, questions: {q: {instructions: 'ok'}}}, tokenizer);`;
+    const before = process.cpuUsage();
+    for (let i = 0; i < 3; i++) renderStrandsV2({state, questions: {q: {instructions: 'ok'}}}, tokenizer);
+    const elapsed = process.cpuUsage(before);
+    if (elapsed.user + elapsed.system > 2_000_000) throw new Error('Whitespace rendering exceeded its CPU budget.');`;
   execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', program], {
-    timeout: 4000,
+    timeout: 30_000,
     stdio: 'pipe',
     env: {...process.env, TSX_DISABLE_CACHE: '1'}
   });
