@@ -18,7 +18,12 @@ const PATCH_WIDTH = 3 * 2 * PATCH_SIZE * PATCH_SIZE;
 const PYTHON_WHITESPACE =
   '[\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
 const trimPythonWhitespaceStart = new RegExp(`^${PYTHON_WHITESPACE}+`, 'u');
-const trimPythonWhitespaceEnd = new RegExp(`${PYTHON_WHITESPACE}+$`, 'u');
+const pythonWhitespace = new RegExp(PYTHON_WHITESPACE, 'u');
+function trimPythonWhitespaceEnd(value: string): string {
+  let end = value.length;
+  while (end > 0 && pythonWhitespace.test(value[end - 1]!)) end--;
+  return value.slice(0, end);
+}
 
 type ImageFormat = 'png' | 'jpeg' | 'gif' | 'webp';
 type GifFrame = Readonly<{
@@ -684,7 +689,7 @@ function readHeader(bytes: Uint8Array, modelName: string): ImageHeader & {orient
 }
 
 function decodeBase64(data: string, maxImageBytes?: number, invalidBase64?: () => Error): Uint8Array {
-  let payload = data.replace(trimPythonWhitespaceStart, '').replace(trimPythonWhitespaceEnd, '');
+  let payload = trimPythonWhitespaceEnd(data.replace(trimPythonWhitespaceStart, ''));
   const prefix = /^data:image\/[\w.+-]+;base64,/u;
   payload = payload.replace(prefix, '');
   const paddingStart = payload.indexOf('=');
