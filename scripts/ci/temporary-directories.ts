@@ -2,23 +2,12 @@ import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-export type TemporaryDirectoryFactory = (prefix: string) => string;
-export type TemporaryDirectoryCallback<Result> = (makeTempDirectory: TemporaryDirectoryFactory) => Result;
-
-/** Create temporary directories for a synchronous task and remove them afterward. */
-export function withTemporaryDirectories<Result>(callback: TemporaryDirectoryCallback<Result>): Result {
-  const directories: string[] = [];
-  const makeTempDirectory: TemporaryDirectoryFactory = (prefix) => {
-    const directory = mkdtempSync(join(tmpdir(), prefix));
-    directories.push(directory);
-    return directory;
-  };
-
+/** Create a temporary directory for a synchronous task and remove it afterward. */
+export function withTemporaryDirectory<Result>(prefix: string, callback: (directory: string) => Result): Result {
+  const directory = mkdtempSync(join(tmpdir(), prefix));
   try {
-    return callback(makeTempDirectory);
+    return callback(directory);
   } finally {
-    for (const directory of directories.reverse()) {
-      rmSync(directory, {recursive: true, force: true});
-    }
+    rmSync(directory, {recursive: true, force: true});
   }
 }

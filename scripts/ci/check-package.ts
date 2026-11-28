@@ -9,7 +9,7 @@ import {MAGICK, MOZJPEG} from '../../packages/web-decision/src/mapika2b/image-co
 import {hasQuotedAssetKey} from './asset-key.ts';
 import {checkConsumerTypes} from './check-types.mts';
 import {findPackedContentIssues} from './packed-content.ts';
-import {withTemporaryDirectories} from './temporary-directories.ts';
+import {withTemporaryDirectory} from './temporary-directories.ts';
 
 const stableKevModelId = 'kev-0.6b-q4f16';
 const stableKevManifestSha256 = '57c554e757a96093669c1555e9e2564780c7eaba5e102b4fcd9ad0c535878fe2';
@@ -687,9 +687,7 @@ function verifyBuiltChunks(
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const pkg = join(root, 'packages/web-decision');
 assert.ok(process.argv.length <= 3, 'Expected at most one release archive path.');
-withTemporaryDirectories((makeTempDirectory: (prefix: string) => string) => {
-  const npmConsumer = makeTempDirectory('web-decision-ci-npm-consumer-');
-  const pnpmConsumer = makeTempDirectory('web-decision-ci-pnpm-consumer-');
+withTemporaryDirectory('web-decision-ci-pack-', (packDirectory) => {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
   const metadata = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as PackageMetadata;
@@ -699,7 +697,7 @@ withTemporaryDirectories((makeTempDirectory: (prefix: string) => string) => {
   const kevApproved = approvedModelIds.has(stableKevModelId);
   const kananaApproved = approvedModelIds.has(kananaModelId);
 
-  const output = runCli(npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', npmConsumer], {
+  const output = runCli(npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', packDirectory], {
     cwd: pkg,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit']
@@ -746,56 +744,60 @@ withTemporaryDirectories((makeTempDirectory: (prefix: string) => string) => {
 
   verifyBuiltChunks(distDirectory, distFiles, approvedModelIds);
 
-  const packagePath = selectArchive(resolve(npmConsumer, archive.filename), process.argv[2]);
-  writeFileSync(join(npmConsumer, 'package.json'), '{"private":true,"type":"module"}\n');
-  runCli(npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', packagePath], {
-    cwd: npmConsumer,
-    stdio: 'inherit'
+  const packagePath = selectArchive(resolve(packDirectory, archive.filename), process.argv[2]);
+  withTemporaryDirectory('web-decision-ci-npm-consumer-', (npmConsumer) => {
+    writeFileSync(join(npmConsumer, 'package.json'), '{"private":true,"type":"module"}\n');
+    runCli(npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', packagePath], {
+      cwd: npmConsumer,
+      stdio: 'inherit'
+    });
+    runCli(npm, ['audit', '--omit=dev'], {cwd: npmConsumer, stdio: 'inherit'});
+    const installed = JSON.parse(
+      readFileSync(join(npmConsumer, 'node_modules/web-decision/package.json'), 'utf8')
+    ) as PackageMetadata;
+    assert.equal(installed.version, metadata.version);
+    assert.equal(installed.license, metadata.license);
+    assertConsumerBytes(npmConsumer, packageFiles);
+    runInstalledApiSmoke(npmConsumer, requiredKevFiles, qwen35?.manifest);
+    if (kevApproved)
+      runInstalledAssetSmoke(
+        npmConsumer,
+        stableAssetChunks.map(({name}) => name),
+        expectedInlineHashes
+      );
+    checkConsumerTypes(npmConsumer);
   });
-  runCli(npm, ['audit', '--omit=dev'], {cwd: npmConsumer, stdio: 'inherit'});
-  const installed = JSON.parse(
-    readFileSync(join(npmConsumer, 'node_modules/web-decision/package.json'), 'utf8')
-  ) as PackageMetadata;
-  assert.equal(installed.version, metadata.version);
-  assert.equal(installed.license, metadata.license);
-  assertConsumerBytes(npmConsumer, packageFiles);
-  runInstalledApiSmoke(npmConsumer, requiredKevFiles, qwen35?.manifest);
-  if (kevApproved)
-    runInstalledAssetSmoke(
-      npmConsumer,
-      stableAssetChunks.map(({name}) => name),
-      expectedInlineHashes
-    );
-  checkConsumerTypes(npmConsumer);
 
   const packageManager = (
     JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
       packageManager: string;
     }
   ).packageManager;
-  writeFileSync(
-    join(pnpmConsumer, 'package.json'),
-    JSON.stringify({
-      private: true,
-      type: 'module',
-      packageManager
-    }) + '\n'
-  );
-  runCli(pnpm, ['add', '--ignore-scripts', packagePath], {cwd: pnpmConsumer, stdio: 'inherit'});
-  const pnpmInstalled = JSON.parse(
-    readFileSync(join(pnpmConsumer, 'node_modules/web-decision/package.json'), 'utf8')
-  ) as PackageMetadata;
-  assert.equal(pnpmInstalled.version, metadata.version);
-  assert.equal(pnpmInstalled.license, metadata.license);
-  assertConsumerBytes(pnpmConsumer, packageFiles);
-  runInstalledApiSmoke(pnpmConsumer, requiredKevFiles, qwen35?.manifest);
-  if (kevApproved)
-    runInstalledAssetSmoke(
-      pnpmConsumer,
-      stableAssetChunks.map(({name}) => name),
-      expectedInlineHashes
+  withTemporaryDirectory('web-decision-ci-pnpm-consumer-', (pnpmConsumer) => {
+    writeFileSync(
+      join(pnpmConsumer, 'package.json'),
+      JSON.stringify({
+        private: true,
+        type: 'module',
+        packageManager
+      }) + '\n'
     );
-  checkConsumerTypes(pnpmConsumer);
+    runCli(pnpm, ['add', '--ignore-scripts', packagePath], {cwd: pnpmConsumer, stdio: 'inherit'});
+    const pnpmInstalled = JSON.parse(
+      readFileSync(join(pnpmConsumer, 'node_modules/web-decision/package.json'), 'utf8')
+    ) as PackageMetadata;
+    assert.equal(pnpmInstalled.version, metadata.version);
+    assert.equal(pnpmInstalled.license, metadata.license);
+    assertConsumerBytes(pnpmConsumer, packageFiles);
+    runInstalledApiSmoke(pnpmConsumer, requiredKevFiles, qwen35?.manifest);
+    if (kevApproved)
+      runInstalledAssetSmoke(
+        pnpmConsumer,
+        stableAssetChunks.map(({name}) => name),
+        expectedInlineHashes
+      );
+    checkConsumerTypes(pnpmConsumer);
+  });
 
   console.log(
     'Installed ' +
