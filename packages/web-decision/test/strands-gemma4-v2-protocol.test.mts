@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
 import {renderStrandsV2} from '../src/strands/gemma4-v2-protocol.mjs';
 
@@ -108,4 +109,59 @@ test('rejects missing score criteria entries with the normal validation error', 
       message: 'Invalid score criteria.'
     });
   }
+});
+
+test('trims exactly Python whitespace while retaining internal text and non-whitespace', () => {
+  const whitespace = [
+    ...Array.from({length: 5}, (_, i) => String.fromCodePoint(9 + i)),
+    ...Array.from({length: 5}, (_, i) => String.fromCodePoint(0x1c + i)),
+    '\u0085',
+    '\u00a0',
+    '\u1680',
+    ...Array.from({length: 11}, (_, i) => String.fromCodePoint(0x2000 + i)),
+    '\u2028',
+    '\u2029',
+    '\u202f',
+    '\u205f',
+    '\u3000'
+  ];
+  for (const space of whitespace) {
+    const rendered = renderStrandsV2(
+      {
+        state: `${space}a${space}b${space}`,
+        questions: {
+          q: {
+            type: 'choice',
+            instructions: `${space}ask${space}`,
+            criteria: {[`${space}one${space}`]: `${space}one${space}two${space}`, two: null}
+          }
+        }
+      },
+      tokenizer
+    );
+    assert.deepEqual(rendered.stateIds, [2, 105, ...bytes(`user\n<state>\na${space}b\n</state>\n`)]);
+    assert.ok(rendered.questions[0]!.questionText.includes('ask\n<options>\nA. one — one two\nB. two\n'));
+  }
+  const text = '\ufeffa\u200bb\ufeff';
+  const result = renderStrandsV2({state: text, questions: {q: {instructions: 'ok'}}}, tokenizer);
+  assert.deepEqual(result.stateIds, [2, 105, ...bytes(`user\n<state>\n${text}\n</state>\n`)]);
+});
+
+test('retains a long internal whitespace run in public request rendering', () => {
+  const state = `a${' '.repeat(65_536)}b`;
+  const result = renderStrandsV2({state, questions: {q: {instructions: 'ok'}}}, tokenizer);
+  assert.deepEqual(result.stateIds, [2, 105, ...bytes(`user\n<state>\n${state}\n</state>\n`)]);
+});
+
+test('renders internal whitespace without quadratic delay', () => {
+  const source = new URL('../src/strands/gemma4-v2-protocol.mts', import.meta.url).href;
+  const program = `import {renderStrandsV2} from ${JSON.stringify(source)};
+    const tokenizer = {encode: () => ({ids: []})};
+    const state = 'a' + ' '.repeat(65536) + 'b';
+    for (let i = 0; i < 3; i++) renderStrandsV2({state, questions: {q: {instructions: 'ok'}}}, tokenizer);`;
+  execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', program], {
+    timeout: 4000,
+    stdio: 'pipe',
+    env: {...process.env, TSX_DISABLE_CACHE: '1'}
+  });
 });

@@ -12,7 +12,14 @@ type Tokenizer = {encode(text: string, options: {add_special_tokens: false}): {i
 const invalid = (message: string) => new WebDecisionError('INVALID_INPUT', message);
 
 const WS = '[\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
-const trim = (s: string) => s.replace(new RegExp(`^${WS}+|${WS}+$`, 'gu'), '');
+const whitespace = new RegExp(WS, 'u');
+function trim(s: string): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && whitespace.test(s[start]!)) start++;
+  while (end > start && whitespace.test(s[end - 1]!)) end--;
+  return s.slice(start, end);
+}
 const compact = (s: string) => trim(s).replace(new RegExp(`${WS}+`, 'gu'), ' ');
 const HEADERS = {
   choice: 'Select exactly one option.',
