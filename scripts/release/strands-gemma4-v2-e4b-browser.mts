@@ -137,6 +137,23 @@ function assertUniqueRuns(proof: BrowserProof) {
   );
 }
 
+export const RAW_VERIFIER_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** Called only after the verifier code has passed its reviewed hash check. */
+export function executeVerifierProcess(
+  executable: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  timeout = RAW_VERIFIER_TIMEOUT_MS
+) {
+  return execFileSync(process.execPath, [executable, ...args], {
+    env,
+    encoding: 'utf8',
+    timeout,
+    maxBuffer: 4 * 1024 * 1024
+  });
+}
+
 async function runPinnedVerifier(path: string, evidence: string, source: string, archive: string, installed: string) {
   const info = await lstat(path);
   assert.ok(info.isFile() && info.nlink === 1 && info.size <= 8 * 1024 * 1024);
@@ -150,12 +167,7 @@ async function runPinnedVerifier(path: string, evidence: string, source: string,
     await writeFile(executable, code, {flag: 'wx'});
     const env = {...process.env};
     delete env.NODE_OPTIONS;
-    const proof = execFileSync(process.execPath, [executable, evidence, source, archive, installed, journal], {
-      env,
-      encoding: 'utf8',
-      timeout: 600000,
-      maxBuffer: 4 * 1024 * 1024
-    });
+    const proof = executeVerifierProcess(executable, [evidence, source, archive, installed, journal], env);
     return {
       proof: assertE4bBrowserProof(JSON.parse(proof)),
       verifierSha256,

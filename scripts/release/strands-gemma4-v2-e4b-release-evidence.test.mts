@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
 import {
   assertE4bBrowserProof,
   assertE4bRawRow,
   assertE4bShardCoverage,
   browserEncoding,
+  executeVerifierProcess,
+  RAW_VERIFIER_TIMEOUT_MS,
   scoreE4bRows
 } from './strands-gemma4-v2-e4b-browser.mjs';
 import {sha256} from './curated-gpu-evidence.mjs';
@@ -272,4 +276,35 @@ test('requires original request binding and exact canonical raw E4B JSONL', () =
   );
   assert.throws(() => assertE4bRawRow(original, candidate, 1));
   assert.throws(() => assertE4bRawRow(original, candidate.replace('[0.5,0.5]', '[0.5,0.25]'), 0));
+});
+
+test('raw verifier accepts only normal exit, even when failed or timed out child already printed JSON', () => {
+  assert.equal(RAW_VERIFIER_TIMEOUT_MS, 30 * 60 * 1000);
+  const dir = mkdtempSync(join(tmpdir(), 'e4b-verifier-exit-test-'));
+  try {
+    const file = join(dir, 'child.mjs');
+    const marker = JSON.stringify({synthetic: true});
+    const env = {...process.env};
+    delete env.NODE_OPTIONS;
+    writeFileSync(file, `process.stdout.write(${JSON.stringify(marker)});`);
+    assert.equal(executeVerifierProcess(file, [], env, 3000), marker);
+    writeFileSync(file, `process.stdout.write(${JSON.stringify(marker)});process.exitCode=4;`);
+    assert.throws(
+      () => executeVerifierProcess(file, [], env, 3000),
+      (error: unknown) => {
+        const result = error as {status?: number; stdout?: string};
+        return result.status === 4 && result.stdout === marker;
+      }
+    );
+    writeFileSync(file, `process.stdout.write(${JSON.stringify(marker)});setInterval(()=>{},1000);`);
+    assert.throws(
+      () => executeVerifierProcess(file, [], env, 1500),
+      (error: unknown) => {
+        const result = error as {code?: string; stdout?: string};
+        return result.code === 'ETIMEDOUT' && result.stdout === marker;
+      }
+    );
+  } finally {
+    rmSync(dir, {recursive: true});
+  }
 });
