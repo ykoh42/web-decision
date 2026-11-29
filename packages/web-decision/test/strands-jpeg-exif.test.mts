@@ -91,6 +91,20 @@ test('JPEG container and DPI-gated TIFF errors stop before codec execution', asy
   );
 });
 
+test('many one-byte EXIF fragments retain split TIFF orientation', async () => {
+  await initJpeg({wasmBinary: await readFile(require.resolve('@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm'))});
+  const jpeg = await readFile(fixture);
+  const tiff = orientation(6);
+  const header = withExif(Buffer.from([0xff, 0xd8, 0xff, 0xd9]), [tiff.subarray(0, 7), tiff.subarray(7)]);
+  const fragment = Buffer.from('ffe1000945786966000000', 'hex');
+  const trailing = Buffer.allocUnsafe(fragment.length * 200_000);
+  for (let offset = 0; offset < trailing.length; offset += fragment.length) fragment.copy(trailing, offset);
+  const encoded = Buffer.concat([header.subarray(0, -2), trailing, jpeg.subarray(2)]).toString('base64');
+  const decoded = await decodeStrandsImage(encoded, {...rawOptions, maxImageBytes: 16 * 1024 * 1024});
+  assert.deepEqual([decoded.width, decoded.height], [7, 11]);
+  assert.equal(createHash('sha256').update(decoded.rgb).digest('hex'), rotated);
+});
+
 test('progressive JPEG preserves Pillow pixels with XMP, ICC, restart markers and APP1 between scans', async () => {
   await initJpeg({wasmBinary: await readFile(require.resolve('@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm'))});
   const fixture = new URL('./fixtures/strands-jpeg-exif/progressive-metadata.jpg', import.meta.url);

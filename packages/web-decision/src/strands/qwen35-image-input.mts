@@ -569,11 +569,28 @@ function readJpegFrame(bytes: Uint8Array, offset: number, length: number, marker
   };
 }
 
-function jpegExifOrientation(parts: Uint8Array[], hasJfifDpi: boolean): number | undefined {
-  if (parts.length === 0) return undefined;
+function jpegExifBytes(bytes: Uint8Array, total: number): Uint8Array {
+  const tiff = new Uint8Array(total);
+  let offset = 2;
+  let written = 0;
+  while (offset < bytes.length) {
+    offset = jpegMarkerOffset(bytes, offset);
+    const marker = bytes[offset++];
+    if (marker === undefined || marker === 0xd9 || marker === 0xda) break;
+    if (jpegStandaloneMarker(marker)) continue;
+    const length = jpegSegmentLength(bytes, offset);
+    if (marker === 0xe1 && length > 8 && hasAscii(bytes, offset + 2, 'Exif\0\0')) {
+      for (let index = offset + 8; index < offset + length; index += 1) tiff[written++] = bytes[index]!;
+    }
+    offset += length;
+  }
+  return tiff;
+}
+
+function jpegExifOrientation(bytes: Uint8Array, total: number, hasJfifDpi: boolean): number | undefined {
+  if (total === 0) return undefined;
   // Pillow joins the APP1 EXIF payloads before reading the first TIFF directory.
-  const tiff = parts.length === 1 ? parts[0]! : joinImageParts(parts);
-  if (tiff.length === 0) return undefined;
+  const tiff = jpegExifBytes(bytes, total);
   try {
     return tiffOrientation(tiff, true);
   } catch (error) {
@@ -589,7 +606,7 @@ function jpegHasJfifDpi(bytes: Uint8Array, offset: number, length: number): bool
 
 function jpegHeader(bytes: Uint8Array): JpegFrame & {orientation: number} {
   let offset = 2;
-  const exifParts: Uint8Array[] = [];
+  let exifLength = 0;
   let hasJfifDpi = false;
   let xmp = '';
   let frame: JpegFrame | undefined;
@@ -601,8 +618,7 @@ function jpegHeader(bytes: Uint8Array): JpegFrame & {orientation: number} {
     if (jpegStandaloneMarker(marker)) continue;
     const length = jpegSegmentLength(bytes, offset);
     hasJfifDpi ||= marker === 0xe0 && jpegHasJfifDpi(bytes, offset, length);
-    if (marker === 0xe1 && length > 8 && hasAscii(bytes, offset + 2, 'Exif\0\0'))
-      exifParts.push(bytes.subarray(offset + 8, offset + length));
+    if (marker === 0xe1 && length > 8 && hasAscii(bytes, offset + 2, 'Exif\0\0')) exifLength += length - 8;
     else if (marker === 0xe1 && hasAscii(bytes, offset + 2, 'http://ns.adobe.com/xap/1.0/\0'))
       xmp = new TextDecoder().decode(bytes.subarray(offset + 31, offset + length));
     if (JPEG_FRAME_MARKERS.includes(marker)) frame = readJpegFrame(bytes, offset, length, marker);
@@ -611,7 +627,7 @@ function jpegHeader(bytes: Uint8Array): JpegFrame & {orientation: number} {
   if (!frame) throw new TypeError('JPEG has no supported frame header.');
   // Magick accepts a lossless JPEG missing EOI. Pillow requires it to decode.
   if (frame.losslessJpeg) assertCompleteLosslessJpeg(bytes, marker, offset - 2);
-  return {...frame, orientation: jpegExifOrientation(exifParts, hasJfifDpi) ?? xmpOrientation(xmp)};
+  return {...frame, orientation: jpegExifOrientation(bytes, exifLength, hasJfifDpi) ?? xmpOrientation(xmp)};
 }
 
 function webpHeader(bytes: Uint8Array): {width: number; height: number; orientation: number} {
