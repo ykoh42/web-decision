@@ -58,7 +58,7 @@ export const e4bPin = {
 export const e4bEvidencePath = 'scripts/release/evidence/gemma4-v2-e4b/' + e4bPin.archive.sha256 + '.json';
 
 /** Only independently reviewed standalone raw verifier programs may issue a local receipt. */
-export const rawVerifierPins: readonly string[] = [];
+export const rawVerifierPins: readonly string[] = ['b129c652e2028a9cf0347687b7d2e74092d3ee5d3eb832d0f78a2ec501e16746'];
 
 /** Reviewed digest of the committed receipt made by the local raw verifier. */
 export const reviewedReceiptPins: readonly string[] = [];
