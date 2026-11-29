@@ -16,11 +16,11 @@ export const e4bPin = {
   modelId: 'strands-decider-e4b-gemma4-v2-2611',
   tvmVersion: '0.27.0.post1',
   tvmRevision: '7b5acb32bd271342a24130f4ef439ff6c2e52c6c',
-  sourceCommit: 'e5c41c0795e75999ff158fa0923e43767c21a18f',
+  sourceCommit: '54ac61a8e011418ac34dc77d5fc16e84452a69d3',
   archive: {
-    sha256: '0a6e933f65d0f3677e20cdc54acb8ae2a20439004de12a3190462292d2c0278b',
-    packageTreeSha256: '80706dae9ba1cc8b0f6dee430fff9ea4d90d5b06f796c37e1dc67799144bca03',
-    bundleSha256: '5e176c7f3ced85ce547bfd7ead2e66f18dff77f29fff659125e0905f5d7799ed',
+    sha256: 'a6406d5ff6808dd5a0a4b0191d590b79c93d65697535c48f8e9507f9abdde559',
+    packageTreeSha256: 'd2713d8820fce16d5323425a202cf9e6888f7eef511c4a88bc64846ba6e1dc0a',
+    bundleSha256: '304db3febcf990be2374f2b16070f7ceddfb13b3975f8dac687a91a477bca89d',
     packageVersion: '0.9.0',
     packageName: 'web-decision'
   },
@@ -46,21 +46,25 @@ export const e4bPin = {
   ],
   manifestRawSha256: '820d4c6880dc92da1eebdb0ac9f66edb5881d1ed968ae27f4eb90f3540bc8fe1',
   scorer: {
-    path: 'dist/strands-gemma4-v2-DOftkH4h.js',
-    sha256: '38a75a5e42eea7f869e4d62dfc1d27f2ef35f7218ebeec8f9a057112b4c7ece9'
+    path: 'dist/strands-gemma4-v2-BOYKNbqD.js',
+    sha256: '8085064019fd3c3a3fc2afd3c429a4ed9487d8f7cb7d6315e84e266be3a28058'
   },
   goldenSha256: 'b12c105e1b917fa7d44f370d4fa55f20516b05bef938bea38445637fc8f2d44a',
   cohort: e4bCohort,
   offlineRanges: 10196,
-  offlineRangeBytes: 15380227500
+  offlineRangeBytes: 15380227500,
+  cold: {
+    cacheEntries: 10213,
+    cacheBytes: 15436953885,
+    planSha256: 'e411980ebc99129a5fc594c8a6b68d26d18ecf097f4c412b2b3eb6e783ec85e1',
+    producerSha256: '671b96917991c6eabc73f655b2574f1bc3145898a53abc2c623365fb399e1f1b'
+  }
 } as const;
 
 export const e4bEvidencePath = 'scripts/release/evidence/gemma4-v2-e4b/' + e4bPin.archive.sha256 + '.json';
 
 /** Only independently reviewed standalone raw verifier programs may issue a local receipt. */
-export const rawVerifierPins: readonly string[] = ['b129c652e2028a9cf0347687b7d2e74092d3ee5d3eb832d0f78a2ec501e16746'];
+export const rawVerifierPins: readonly string[] = [];
 
 /** Reviewed digest of the committed receipt made by the local raw verifier. */
-export const reviewedReceiptPins: readonly string[] = [
-  'fbbe0db7a2c0ba3337fd3f5aab961586b34498b0bfd44cf5f7394459f47d6b4c'
-];
+export const reviewedReceiptPins: readonly string[] = [];

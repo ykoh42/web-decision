@@ -41,9 +41,28 @@ function run(id: number) {
 }
 
 function shape() {
-  const seed = {producerSha256: hash(96), reportSha256: hash(97), processSha256: hash(98), sealSha256: hash(99)};
+  const remote = {
+    ...run(48),
+    producerSha256: e4bPin.cold.producerSha256,
+    browserHuggingFace: true,
+    freshProfile: true,
+    allPinnedCacheBodiesRehashed: true,
+    ranges: e4bPin.offlineRanges,
+    weightBytes: e4bPin.offlineRangeBytes,
+    cacheEntries: e4bPin.cold.cacheEntries,
+    cacheBytes: e4bPin.cold.cacheBytes,
+    firstCachedRangeSha256: e4bPin.checkpoint.firstRangeSha256,
+    planSha256: e4bPin.cold.planSha256,
+    sealSha256: hash(99)
+  };
+  const seed = {
+    producerSha256: remote.producerSha256,
+    reportSha256: remote.completeSha256,
+    processSha256: remote.processSha256,
+    sealSha256: remote.sealSha256
+  };
   return {
-    schema: 'e4b-v2-declared-subset-browser-verification-v2',
+    schema: 'e4b-v2-declared-subset-browser-verification-v3',
     cohort: e4bCohort,
     encoding: browserEncoding,
     sourceCommit: e4bPin.sourceCommit,
@@ -61,13 +80,9 @@ function shape() {
       bytes: e4bPin.offlineRangeBytes,
       successfulInferenceHttpResponses: 0
     },
-    remote: {
-      ...run(48),
-      browserHuggingFace: true,
-      verified206Sha256: e4bPin.checkpoint.firstRangeSha256
-    },
+    remote,
     shards: [
-      {...run(64), from: 0, to: 300, journalSha256: hash(69), transport: 'hf-broker'},
+      {...run(64), from: 0, to: 300, journalSha256: hash(69), transport: 'verified-warm-cache', seed},
       {
         ...run(80),
         from: 430,
@@ -127,7 +142,7 @@ test('checks browser proof scopes independently and rejects archive substitution
   );
   assert.throws(
     () => assertE4bBrowserProof({...original, remote: {...original.remote, browserHuggingFace: false}}),
-    /separate/u
+    /Separate/u
   );
   assert.throws(
     () =>
@@ -135,10 +150,45 @@ test('checks browser proof scopes independently and rejects archive substitution
         ...original,
         remote: {
           ...original.remote,
-          verified206Sha256: '9ac40ad805620982e981f0205e131dc082fcebf4322d293f0ce9d0b0bf22707e'
+          firstCachedRangeSha256: '9ac40ad805620982e981f0205e131dc082fcebf4322d293f0ce9d0b0bf22707e'
         }
       }),
-    /pinned first 4 MiB/u
+    /first cached range/u
+  );
+});
+
+test('rejects one-range or previous-candidate evidence, partial cold coverage and a different warm seed', () => {
+  const original = shape();
+  for (const remote of [
+    {...original.remote, freshProfile: false},
+    {...original.remote, ranges: 1, weightBytes: 4 * 1024 ** 2},
+    {...original.remote, allPinnedCacheBodiesRehashed: false},
+    {...original.remote, cacheEntries: e4bPin.cold.cacheEntries - 1},
+    {...original.remote, cacheBytes: e4bPin.cold.cacheBytes - 1},
+    {...original.remote, producerSha256: hash(100)},
+    {...original.remote, planSha256: hash(100)}
+  ])
+    assert.throws(() => assertE4bBrowserProof({...original, remote}));
+  const [first, second] = original.shards;
+  assert.throws(
+    () =>
+      assertE4bBrowserProof({
+        ...original,
+        shards: [first, {...second, seed: {...second!.seed, sealSha256: hash(100)}}]
+      }),
+    /same exact cold seed/u
+  );
+  assert.throws(() =>
+    assertE4bBrowserProof({
+      ...original,
+      archive: {...original.archive, sha256: '0a6e933f65d0f3677e20cdc54acb8ae2a20439004de12a3190462292d2c0278b'}
+    })
+  );
+  assert.throws(() =>
+    assertE4bBrowserProof({
+      ...original,
+      archive: {...original.archive, sha256: 'a38334b5ce8979eaa75dc0a32242f35afebe01ff9b76341fefd9dd62dc0b19fb'}
+    })
   );
 });
 
@@ -302,7 +352,7 @@ test('synthetic committed evidence requires both reviewed pins and rejects tampe
           ...receipt.browser,
           proof: {
             ...proof,
-            remote: {...proof.remote, verified206Sha256: hash(8003)}
+            remote: {...proof.remote, firstCachedRangeSha256: hash(8003)}
           }
         }
       })
@@ -311,7 +361,7 @@ test('synthetic committed evidence requires both reviewed pins and rejects tampe
     commit('synthetic tamper');
     assert.throws(() => checkCommittedE4bReceipt(dir), /differs from its reviewed digest/u);
     receiptPins.splice(0, 1, sha256(altered));
-    assert.throws(() => checkCommittedE4bReceipt(dir), /pinned first 4 MiB/u);
+    assert.throws(() => checkCommittedE4bReceipt(dir), /first cached range/u);
   } finally {
     pin.sourceCommit = previousSource;
     verifierPins.splice(0, verifierPins.length, ...previousVerifierPins);

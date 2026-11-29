@@ -37,10 +37,9 @@ type RawRow = {
 };
 type Proof = {producerSha256: string; startedSha256: string; completeSha256: string; processSha256: string};
 type SeedProof = {producerSha256: string; reportSha256: string; processSha256: string; sealSha256: string};
-type ShardProof = Span &
-  Proof & {journalSha256: string; transport: 'hf-broker' | 'verified-warm-cache'; seed?: SeedProof};
+type ShardProof = Span & Proof & {journalSha256: string; transport: 'verified-warm-cache'; seed: SeedProof};
 type BrowserProof = {
-  schema: 'e4b-v2-declared-subset-browser-verification-v2';
+  schema: 'e4b-v2-declared-subset-browser-verification-v3';
   cohort: typeof e4bCohort;
   encoding: typeof browserEncoding;
   sourceCommit: string;
@@ -57,7 +56,18 @@ type BrowserProof = {
     bytes: number;
     successfulInferenceHttpResponses: 0;
   };
-  remote: Proof & {browserHuggingFace: true; verified206Sha256: string};
+  remote: Proof & {
+    browserHuggingFace: true;
+    freshProfile: true;
+    allPinnedCacheBodiesRehashed: true;
+    ranges: number;
+    weightBytes: number;
+    cacheEntries: number;
+    cacheBytes: number;
+    firstCachedRangeSha256: string;
+    planSha256: string;
+    sealSha256: string;
+  };
   shards: ShardProof[];
 };
 
@@ -79,7 +89,7 @@ function assertSeedProof(value: SeedProof) {
 
 export function assertE4bBrowserProof(value: unknown): BrowserProof {
   const proof = record(value, 'Missing raw E4B browser verification.') as unknown as BrowserProof;
-  assert.equal(proof.schema, 'e4b-v2-declared-subset-browser-verification-v2');
+  assert.equal(proof.schema, 'e4b-v2-declared-subset-browser-verification-v3');
   assert.deepEqual(proof.cohort, e4bCohort, 'Incorrect E4B cohort scope or selection.');
   assert.equal(proof.encoding, browserEncoding);
   assert.equal(proof.sourceCommit, e4bPin.sourceCommit);
@@ -100,27 +110,40 @@ export function assertE4bBrowserProof(value: unknown): BrowserProof {
   assert.equal(proof.offline.ranges, e4bPin.offlineRanges);
   assert.equal(proof.offline.bytes, e4bPin.offlineRangeBytes);
   assert.equal(proof.offline.successfulInferenceHttpResponses, 0);
-  assertProof(proof.remote);
-  assert.equal(
-    proof.remote.browserHuggingFace,
-    true,
-    'Local cache and Node broker are separate from the browser HF check.'
-  );
-  assert.equal(
-    proof.remote.verified206Sha256,
-    e4bPin.checkpoint.firstRangeSha256,
-    'Browser 206 body differs from the pinned first 4 MiB of the E4B checkpoint.'
-  );
+  const seed = assertDirectColdProof(proof.remote);
+  assert.deepEqual(proof.checks.seed, seed, 'Checks must reuse the same exact cold seed.');
+  assert.deepEqual(proof.offline.seed, seed, 'Offline must reuse the same exact cold seed.');
   assertE4bShardCoverage(proof.shards);
   assertUniqueRuns(proof);
   for (const shard of proof.shards) {
     assertProof(shard);
     assertDigest(shard.journalSha256);
-    assert.ok(shard.transport === 'hf-broker' || shard.transport === 'verified-warm-cache');
-    if (shard.transport === 'verified-warm-cache') assertSeedProof(shard.seed!);
-    else assert.equal(shard.seed, undefined);
+    assert.equal(shard.transport, 'verified-warm-cache');
+    assertSeedProof(shard.seed);
+    assert.deepEqual(shard.seed, seed, 'Shard must reuse the same exact cold seed.');
   }
   return proof;
+}
+
+function assertDirectColdProof(value: BrowserProof['remote']): SeedProof {
+  assertProof(value);
+  assert.equal(value.browserHuggingFace, true, 'Separate direct Chromium HF evidence is required.');
+  assert.equal(value.freshProfile, true);
+  assert.equal(value.allPinnedCacheBodiesRehashed, true);
+  assert.equal(value.ranges, e4bPin.offlineRanges);
+  assert.equal(value.weightBytes, e4bPin.offlineRangeBytes);
+  assert.equal(value.cacheEntries, e4bPin.cold.cacheEntries);
+  assert.equal(value.cacheBytes, e4bPin.cold.cacheBytes);
+  assert.equal(value.firstCachedRangeSha256, e4bPin.checkpoint.firstRangeSha256, 'Wrong first cached range SHA.');
+  assert.equal(value.planSha256, e4bPin.cold.planSha256);
+  assert.equal(value.producerSha256, e4bPin.cold.producerSha256);
+  assertDigest(value.sealSha256);
+  return {
+    producerSha256: value.producerSha256,
+    reportSha256: value.completeSha256,
+    processSha256: value.processSha256,
+    sealSha256: value.sealSha256
+  };
 }
 
 function assertUniqueRuns(proof: BrowserProof) {
