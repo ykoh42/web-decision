@@ -90,3 +90,14 @@ test('JPEG container and DPI-gated TIFF errors stop before codec execution', asy
     /byte limit/u
   );
 });
+
+test('progressive JPEG preserves Pillow pixels with XMP, ICC, restart markers and APP1 between scans', async () => {
+  await initJpeg({wasmBinary: await readFile(require.resolve('@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm'))});
+  const fixture = new URL('./fixtures/strands-jpeg-exif/progressive-metadata.jpg', import.meta.url);
+  const image = await decodeStrandsImage((await readFile(fixture)).toString('base64'), rawOptions);
+  assert.deepEqual([image.width, image.height], [48, 80]);
+  assert.equal(
+    createHash('sha256').update(image.rgb).digest('hex'),
+    '15dd287daaf8cdf1b23feff69edf7bc1bec52f2f09995fcd5a00588902dc02ba'
+  );
+});

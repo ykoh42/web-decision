@@ -530,6 +530,32 @@ function assertCompleteLosslessJpeg(bytes: Uint8Array, marker: number | undefine
   throw new TypeError('Lossless JPEG is missing its end-of-image marker.');
 }
 
+function jpegBitmap(bytes: Uint8Array): ArrayBuffer {
+  let cursor = 2;
+  let retained = 0;
+  let written = 0;
+  // This buffer is owned by the decoder path. EXIF and XMP were read from the original header.
+  while ((cursor = nextJpegScanMarker(bytes, cursor)) < bytes.length) {
+    const prefix = cursor;
+    cursor = jpegMarkerOffset(bytes, prefix);
+    const marker = bytes[cursor++];
+    if (marker === undefined || marker === 0xd9) break;
+    if (jpegStandaloneMarker(marker)) continue;
+    if (cursor + 2 > bytes.length) break;
+    const length = readU16(bytes, cursor);
+    cursor += length;
+    // Leave an unrecognized tail to the same bitmap decoder that handled it before.
+    if (length < 2 || cursor > bytes.length) break;
+    if (marker === 0xe1) {
+      bytes.copyWithin(written, retained, prefix);
+      written += prefix - retained;
+      retained = cursor;
+    }
+  }
+  bytes.copyWithin(written, retained);
+  return bytes.slice(0, written + bytes.length - retained).buffer;
+}
+
 function readJpegFrame(bytes: Uint8Array, offset: number, length: number, marker: number): JpegFrame {
   if (length < 8) throw new TypeError('JPEG frame header is truncated.');
   const losslessJpeg = marker === JPEG_LOSSLESS_SOF;
@@ -575,7 +601,7 @@ function jpegHeader(bytes: Uint8Array): JpegFrame & {orientation: number} {
     if (jpegStandaloneMarker(marker)) continue;
     const length = jpegSegmentLength(bytes, offset);
     hasJfifDpi ||= marker === 0xe0 && jpegHasJfifDpi(bytes, offset, length);
-    if (marker === 0xe1 && length >= 8 && hasAscii(bytes, offset + 2, 'Exif\0\0'))
+    if (marker === 0xe1 && length > 8 && hasAscii(bytes, offset + 2, 'Exif\0\0'))
       exifParts.push(bytes.subarray(offset + 8, offset + length));
     else if (marker === 0xe1 && hasAscii(bytes, offset + 2, 'http://ns.adobe.com/xap/1.0/\0'))
       xmp = new TextDecoder().decode(bytes.subarray(offset + 31, offset + length));
@@ -1075,8 +1101,7 @@ export async function decodeStrandsImage(
     } else decoded = decodePngRgb(bitmap);
   } else if (header.format === 'jpeg' && header.components !== 4 && !header.losslessJpeg) {
     await options.prepareJpeg?.();
-    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-    decoded = decodeJpegRgb(await decodeJpeg(buffer, {preserveOrientation: false}));
+    decoded = decodeJpegRgb(await decodeJpeg(jpegBitmap(bytes), {preserveOrientation: false}));
   } else {
     const wasm = options.magickWasm ?? (await options.loadMagick?.());
     decoded = await decodeMagickRgb(bytes, wasm, header.gif?.preserveTransparentRgb);
