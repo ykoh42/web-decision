@@ -1,0 +1,215 @@
+{
+  "status": "reviewable-exact-e4b-model-evidence",
+  "releaseApproved": false,
+  "modelId": "strands-decider-e4b-gemma4-v2-2611",
+  "sourceCommit": "54ac61a8e011418ac34dc77d5fc16e84452a69d3",
+  "archive": {
+    "sha256": "a6406d5ff6808dd5a0a4b0191d590b79c93d65697535c48f8e9507f9abdde559",
+    "packageTreeSha256": "d2713d8820fce16d5323425a202cf9e6888f7eef511c4a88bc64846ba6e1dc0a",
+    "bundleSha256": "304db3febcf990be2374f2b16070f7ceddfb13b3975f8dac687a91a477bca89d",
+    "packageVersion": "0.9.0",
+    "packageName": "web-decision"
+  },
+  "native": [
+    {
+      "evidenceSha256": "14f1dc624ef6810f049f4862a19d23450d62c08b07cdfa645f257dab0851530e",
+      "reportSha256": "2952523cc88b73001c90e3f75154879301712d6f2cdc27b5d02497eddfe06961",
+      "wasmSha256": "bb28d9dbe1c091b9a22bc1ec8889997547f059e0472edecb0c156422763ffdab"
+    },
+    {
+      "evidenceSha256": "707554e1cdafdb7ff5461b32e1beb0d62c6d73ccc4b2e748cf276ed1b6b83ea1",
+      "reportSha256": "86fd2bca830b32a49c2af5f9a15903e170e6ff950f596226c39dd2095cbccd4a",
+      "wasmSha256": "bb28d9dbe1c091b9a22bc1ec8889997547f059e0472edecb0c156422763ffdab"
+    }
+  ],
+  "browser": {
+    "proof": {
+      "schema": "e4b-v2-declared-subset-browser-verification-v3",
+      "cohort": {
+        "scope": "declared-subset",
+        "selectionSha256": "9dde7b0e7d4bbc3ccfb40fbe474d5b52eae7b365a321eebe8eff87675b1d8e27",
+        "ranges": [
+          {
+            "from": 0,
+            "to": 300
+          },
+          {
+            "from": 430,
+            "to": 490
+          }
+        ],
+        "requests": 360,
+        "questions": 1066,
+        "sourceRequests": 490,
+        "sourceQuestions": 1426,
+        "omitted": {
+          "from": 300,
+          "to": 430,
+          "requests": 130,
+          "questions": 360
+        }
+      },
+      "encoding": "chromium-cdp-unrounded-fp32",
+      "sourceCommit": "54ac61a8e011418ac34dc77d5fc16e84452a69d3",
+      "archive": {
+        "sha256": "a6406d5ff6808dd5a0a4b0191d590b79c93d65697535c48f8e9507f9abdde559",
+        "packageTreeSha256": "d2713d8820fce16d5323425a202cf9e6888f7eef511c4a88bc64846ba6e1dc0a",
+        "bundleSha256": "304db3febcf990be2374f2b16070f7ceddfb13b3975f8dac687a91a477bca89d",
+        "packageVersion": "0.9.0",
+        "packageName": "web-decision"
+      },
+      "scorerSha256": "8085064019fd3c3a3fc2afd3c429a4ed9487d8f7cb7d6315e84e266be3a28058",
+      "browser": "Chrome/158.0.8127.18",
+      "hardware": {
+        "fallback": false,
+        "vendor": "apple",
+        "architecture": "metal-3"
+      },
+      "checks": {
+        "producerSha256": "fd729b1eb230978ba1d3fece525fd6639b624f62a90ad71242bde9430d08686d",
+        "startedSha256": "4adcf8c01026b9b5c0eafb2012f956ac73f66ef8bc71e5d0cf38b1a4c5305434",
+        "completeSha256": "88c7e86a9f11e93172a96d2a2c8c310eeb4d872cf0dd4ca4be07e488c7817a66",
+        "processSha256": "d553a3b5321c6843fecdd359631de275b09d3e6fbfc3381c317bd2315e680adf",
+        "requests": 3,
+        "transport": "seeded-warm-checks",
+        "seed": {
+          "producerSha256": "c61b2a66c084e6753a11d6ad206dd7e180ecaf8a570c09923dfed87ce0fa1081",
+          "reportSha256": "07703833b14c3b10164152c4361ee226327604eddcddff90acc1367ac67d2872",
+          "processSha256": "1b2b085a5efd7a019f7736f4d4dc5eff52199657069837a87ed2720f7be0f1e5",
+          "sealSha256": "6a21a7186ec8420d4a62c2d6eabea3c5d457d9aa7bd89a68577131d177a6d75b"
+        }
+      },
+      "offline": {
+        "producerSha256": "f4994a24380f7f5b72417e6bd348ec87649f17d1633f4f9e1eb4c4c944e08fbe",
+        "startedSha256": "0387f547bef21879058873e7b5b4eadf6b501d10082e9a80fe4245e792a57347",
+        "completeSha256": "89a2236a5d40d3328dc3bc7f03966ae38a7aba6e5fb0e56019d6b4dce27b6b75",
+        "processSha256": "c563865d1d4ac1855b2fbf90cce19c82efce738534bc6b5c3a305fdcf538492e",
+        "transport": "seeded-warm-offline-restart",
+        "seed": {
+          "producerSha256": "c61b2a66c084e6753a11d6ad206dd7e180ecaf8a570c09923dfed87ce0fa1081",
+          "reportSha256": "07703833b14c3b10164152c4361ee226327604eddcddff90acc1367ac67d2872",
+          "processSha256": "1b2b085a5efd7a019f7736f4d4dc5eff52199657069837a87ed2720f7be0f1e5",
+          "sealSha256": "6a21a7186ec8420d4a62c2d6eabea3c5d457d9aa7bd89a68577131d177a6d75b"
+        },
+        "restarted": true,
+        "ranges": 10196,
+        "bytes": 15380227500,
+        "successfulInferenceHttpResponses": 0
+      },
+      "remote": {
+        "producerSha256": "c61b2a66c084e6753a11d6ad206dd7e180ecaf8a570c09923dfed87ce0fa1081",
+        "startedSha256": "6b1cf2b1b3250cd01df01f6cc0ed8a162d6742d1d777f4511c1252824b33eb5e",
+        "completeSha256": "07703833b14c3b10164152c4361ee226327604eddcddff90acc1367ac67d2872",
+        "processSha256": "1b2b085a5efd7a019f7736f4d4dc5eff52199657069837a87ed2720f7be0f1e5",
+        "browserHuggingFace": true,
+        "freshProfile": true,
+        "allPinnedCacheBodiesRehashed": true,
+        "ranges": 10196,
+        "weightBytes": 15380227500,
+        "cacheEntries": 10213,
+        "cacheBytes": 15436953885,
+        "firstCachedRangeSha256": "2bd018544a0259ed90256ad6ee499cb71d432b23bacb74989cf1ca10b413b016",
+        "planSha256": "e411980ebc99129a5fc594c8a6b68d26d18ecf097f4c412b2b3eb6e783ec85e1",
+        "sealSha256": "6a21a7186ec8420d4a62c2d6eabea3c5d457d9aa7bd89a68577131d177a6d75b"
+      },
+      "shards": [
+        {
+          "from": 0,
+          "to": 100,
+          "producerSha256": "fd729b1eb230978ba1d3fece525fd6639b624f62a90ad71242bde9430d08686d",
+          "startedSha256": "bf9798ee4bb1bf6ab98d36bf0fead8331ba7cb76cf3e86885660ef3338ac727c",
+          "completeSha256": "5935cd681746f5dc6b09808b95f854943485bf6b1da0174908b0e3ad48142282",
+          "processSha256": "89743edfb13edf369932ca1004140408f5ae27d0cd566112f1b189e5d29bb339",
+          "journalSha256": "ed53260ed74dc7a73563a796d64dac0b73587ea4471c5ae5704c5962f9279aed",
+          "transport": "verified-warm-cache",
+          "seed": {
+            "producerSha256": "c61b2a66c084e6753a11d6ad206dd7e180ecaf8a570c09923dfed87ce0fa1081",
+            "reportSha256": "07703833b14c3b10164152c4361ee226327604eddcddff90acc1367ac67d2872",
+            "processSha256": "1b2b085a5efd7a019f7736f4d4dc5eff52199657069837a87ed2720f7be0f1e5",
+            "sealSha256": "6a21a7186ec8420d4a62c2d6eabea3c5d457d9aa7bd89a68577131d177a6d75b"
+          }
+        },
+        {
+          "from": 100,
+          "to": 200,
+          "producerSha256": "fd729b1eb230978ba1d3fece525fd6639b624f62a90ad71242bde9430d08686d",
+          "startedSha256": "9b5681069e62a34fb9ce153e0a8ea90df29015faa7f0ba59ba1f6ffe8d6330a3",
+          "completeSha256": "797a109be6a5ecf1e08cf78bc7ab912d4a379940d5482fdf83e8dfa6a8a18ccd",
+          "processSha256": "79eb6517c30ae16c40d8e0fb14dd6cf017393f5b257442354efb276f2477dcdf",
+          "journalSha256": "c303c74c7034c52d8d91570fa24f53e68fa578d5a3a49d798043263de0d68d75",
+          "transport": "verified-warm-cache",
+          "seed": {
+            "producerSha256": "c61b2a66c084e6753a11d6ad206dd7e180ecaf8a570c09923dfed87ce0fa1081",
+            "reportSha256": "07703833b14c3b10164152c4361ee226327604eddcddff90acc1367ac67d2872",
+            "processSha256": "1b2b085a5efd7a019f7736f4d4dc5eff52199657069837a87ed2720f7be0f1e5",
+            "sealSha256": "6a21a7186ec8420d4a62c2d6eabea3c5d457d9aa7bd89a68577131d177a6d75b"
+          }
+        },
+        {
+          "from": 200,
+          "to": 300,
+          "producerSha256": "fd729b1eb230978ba1d3fece525fd6639b624f62a90ad71242bde9430d08686d",
+          "startedSha256": "2db657bf54efadb70296be7586a5d3f61ebe2a7085063035794b13598488eb9c",
+          "completeSha256": "a020f7814db9d942e55ecbbde49dcb753e566caf3f7a791a1944cc965268d44a",
+          "processSha256": "f572d9855455f390eb9f4b8fc75a2ea407a3ff797768a37cfc134f4b02657169",
+          "journalSha256": "8e24b1a7975696d3a7f8f357c377830e6f507378096224f114d00088f06cc21e",
+          "transport": "verified-warm-cache",
+          "seed": {
+            "producerSha256": "c61b2a66c084e6753a11d6ad206dd7e180ecaf8a570c09923dfed87ce0fa1081",
+            "reportSha256": "07703833b14c3b10164152c4361ee226327604eddcddff90acc1367ac67d2872",
+            "processSha256": "1b2b085a5efd7a019f7736f4d4dc5eff52199657069837a87ed2720f7be0f1e5",
+            "sealSha256": "6a21a7186ec8420d4a62c2d6eabea3c5d457d9aa7bd89a68577131d177a6d75b"
+          }
+        },
+        {
+          "from": 430,
+          "to": 490,
+          "producerSha256": "fd729b1eb230978ba1d3fece525fd6639b624f62a90ad71242bde9430d08686d",
+          "startedSha256": "b0147c55bb24a8d602a18403aad24127cff2e046e86cbeb6efb9c72f2d5fde2f",
+          "completeSha256": "c23f458de45047c70c37ebdd79a50e68b6e0f78b9f77032248ef047052f851cc",
+          "processSha256": "c2252a69603ac6e69841219c9bd187758faf9248929864555f0c4acc49f49154",
+          "journalSha256": "6e6287632bd0bc3f2cc74ed721fe5ed7c812a5a3c2e1388a705275379c7e7dd2",
+          "transport": "verified-warm-cache",
+          "seed": {
+            "producerSha256": "c61b2a66c084e6753a11d6ad206dd7e180ecaf8a570c09923dfed87ce0fa1081",
+            "reportSha256": "07703833b14c3b10164152c4361ee226327604eddcddff90acc1367ac67d2872",
+            "processSha256": "1b2b085a5efd7a019f7736f4d4dc5eff52199657069837a87ed2720f7be0f1e5",
+            "sealSha256": "6a21a7186ec8420d4a62c2d6eabea3c5d457d9aa7bd89a68577131d177a6d75b"
+          }
+        }
+      ]
+    },
+    "verifierSha256": "21f1278693b8c21e8716e6ee7677d6f21462537fb47ba0311e65ac4ea989d88c",
+    "journalSha256": "d35ae0ba5f0eeb1846059b073e1037195527ffddee615cb8aa3b157a59114569",
+    "metrics": {
+      "questions": 1066,
+      "top1Agreement": 0.99812382739212,
+      "meanAbsDp": 0.0016691007514729175,
+      "meetsUpstreamMetricThresholds": true,
+      "cohort": {
+        "scope": "declared-subset",
+        "selectionSha256": "9dde7b0e7d4bbc3ccfb40fbe474d5b52eae7b365a321eebe8eff87675b1d8e27",
+        "ranges": [
+          {
+            "from": 0,
+            "to": 300
+          },
+          {
+            "from": 430,
+            "to": 490
+          }
+        ],
+        "requests": 360,
+        "questions": 1066,
+        "sourceRequests": 490,
+        "sourceQuestions": 1426,
+        "omitted": {
+          "from": 300,
+          "to": 430,
+          "requests": 130,
+          "questions": 360
+        }
+      }
+    }
+  }
+}
