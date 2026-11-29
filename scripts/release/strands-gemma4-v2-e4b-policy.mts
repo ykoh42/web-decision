@@ -61,4 +61,6 @@ export const e4bEvidencePath = 'scripts/release/evidence/gemma4-v2-e4b/' + e4bPi
 export const rawVerifierPins: readonly string[] = ['b129c652e2028a9cf0347687b7d2e74092d3ee5d3eb832d0f78a2ec501e16746'];
 
 /** Reviewed digest of the committed receipt made by the local raw verifier. */
-export const reviewedReceiptPins: readonly string[] = [];
+export const reviewedReceiptPins: readonly string[] = [
+  'fbbe0db7a2c0ba3337fd3f5aab961586b34498b0bfd44cf5f7394459f47d6b4c'
+];
