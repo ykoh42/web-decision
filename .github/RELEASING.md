@@ -19,7 +19,7 @@ Review the candidate and evidence before creating a tag or publishing. Publish t
 
 ## 0.9.0 archive identity
 
-Use the clean candidate source `54ac61a8e011418ac34dc77d5fc16e84452a69d3` and exact archive `a6406d5ff6808dd5a0a4b0191d590b79c93d65697535c48f8e9507f9abdde559`. The independent TVM builds must match this installed archive. The new browser GPU evidence and reviewed receipt remain pending. The previous `0a6e933f…` receipt remains evidence for its original archive and covers one direct Chromium Hugging Face range refill. Follow the [E4B evidence procedure](../scripts/release/RELEASE-EVIDENCE.md#gemma-4-e4b-v2-evidence-for-090) for the new full cold model load and the six warm browser runs using its verified profile. Review exact-package evidence for all included models and tag CI before publishing the archive.
+Use the clean candidate source `54ac61a8e011418ac34dc77d5fc16e84452a69d3` and exact archive `a6406d5ff6808dd5a0a4b0191d590b79c93d65697535c48f8e9507f9abdde559`. The independent TVM builds must match this installed archive. The reviewed E4B receipt is pinned and covers the full cold model load and six warm browser runs using its verified profile. See the [E4B evidence procedure](../scripts/release/RELEASE-EVIDENCE.md#gemma-4-e4b-v2-evidence-for-090). The previous `0a6e933f…` receipt remains evidence for its original archive and covers one direct Chromium Hugging Face range refill. Full exact-package verification for E2B v2 and the overall 0.9.0 release checks are still pending. Complete the remaining verification and pass tag CI before publishing the archive.
 
 ## 0.8.0 archive identity
 
