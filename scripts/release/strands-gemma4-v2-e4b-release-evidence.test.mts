@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {
   assertE4bBrowserProof,
@@ -13,9 +14,19 @@ import {
   scoreE4bRows
 } from './strands-gemma4-v2-e4b-browser.mjs';
 import {sha256} from './curated-gpu-evidence.mjs';
-import {e4bCohort, e4bPin, rawVerifierPins, reviewedReceiptPins} from './strands-gemma4-v2-e4b-policy.mjs';
+import {
+  e4bCohort,
+  e4bEvidencePath,
+  e4bPin,
+  rawVerifierPins,
+  reviewedReceiptPins
+} from './strands-gemma4-v2-e4b-policy.mjs';
 import {readPinnedGemma4V2Subset} from './strands-gemma4-v2-conformance.mjs';
-import {assertE4bReceipt, assertReleaseTree} from './strands-gemma4-v2-e4b-release-evidence.mjs';
+import {
+  assertE4bReceipt,
+  assertReleaseTree,
+  checkCommittedE4bReceipt
+} from './strands-gemma4-v2-e4b-release-evidence.mjs';
 
 function hash(id: number) {
   return id.toString(16).padStart(64, '0');
@@ -147,8 +158,11 @@ test('rejects earlier cde1 source, archive, package tree, bundle and scorer evid
   );
   assert.throws(() => assertE4bBrowserProof({...original, archive: {...original.archive, bundleSha256: old.bundle}}));
   assert.throws(() => assertE4bBrowserProof({...original, scorerSha256: old.scorer}));
-  assert.deepEqual(rawVerifierPins, []);
-  assert.deepEqual(reviewedReceiptPins, []);
+  for (const pins of [rawVerifierPins, reviewedReceiptPins]) {
+    assert.equal(new Set(pins).size, pins.length);
+    for (const pin of pins) assert.match(pin, /^[a-f0-9]{64}$/u);
+  }
+  assert.ok(reviewedReceiptPins.length <= 1);
 });
 
 test('rejects cache reuse without seed evidence and reused browser process receipts', () => {
@@ -177,6 +191,10 @@ test('rejects cache reuse without seed evidence and reused browser process recei
 
 test('refuses native-only, fabricated authority or substituted golden data', () => {
   assert.throws(() => assertE4bReceipt({status: 'native-verified-browser-evidence-pending'}));
+  const unknownVerifier = Array.from({length: rawVerifierPins.length + 1}, (_, i) => hash(i + 10)).find(
+    (candidate) => !rawVerifierPins.includes(candidate)
+  );
+  assert.ok(unknownVerifier);
   const receipt = {
     modelId: e4bPin.modelId,
     sourceCommit: e4bPin.sourceCommit,
@@ -184,11 +202,122 @@ test('refuses native-only, fabricated authority or substituted golden data', () 
     status: 'reviewable-exact-e4b-model-evidence',
     releaseApproved: false,
     native: e4bPin.native,
-    browser: {proof: shape(), verifierSha256: hash(10)}
+    browser: {proof: shape(), verifierSha256: unknownVerifier}
   };
   assert.throws(() => assertE4bReceipt(receipt), /Unknown raw E4B browser verifier/u);
   assert.throws(() => assertE4bReceipt({...receipt, native: [e4bPin.native[0]]}), /original independent native/u);
   assert.throws(() => scoreE4bRows(Buffer.from('{}\n'), Buffer.from('{}\n'), []));
+});
+
+test('synthetic committed evidence requires both reviewed pins and rejects tampering', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'e4b-synthetic-pin-test-'));
+  const verifierPins = rawVerifierPins as string[];
+  const receiptPins = reviewedReceiptPins as string[];
+  const previousVerifierPins = [...verifierPins];
+  const previousReceiptPins = [...receiptPins];
+  const pin = e4bPin as {sourceCommit: string};
+  const previousSource = pin.sourceCommit;
+  const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+  environment.GIT_CONFIG_NOSYSTEM = '1';
+  environment.GIT_CONFIG_GLOBAL = '/dev/null';
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'core.hooksPath=/dev/null',
+        '-c',
+        'user.name=Synthetic Test',
+        '-c',
+        'user.email=test@example.invalid',
+        ...args
+      ],
+      {
+        cwd: dir,
+        encoding: 'utf8',
+        env: environment
+      }
+    ).trim();
+  const commit = (message: string) => {
+    git('add', '.');
+    git('commit', '-qm', message);
+  };
+  try {
+    git('init', '-q');
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({
+        scripts: {
+          'test:quality:release':
+            'node --test scripts/release/strands-gemma4-v2-e4b-release-evidence.test.mts tests/browser/a.mts'
+        }
+      })
+    );
+    commit('synthetic base');
+    pin.sourceCommit = git('rev-parse', 'HEAD');
+    const verifier = hash(8000);
+    verifierPins.splice(0, verifierPins.length, verifier);
+    receiptPins.splice(0);
+    const proof = shape();
+    const receipt = {
+      status: 'reviewable-exact-e4b-model-evidence',
+      releaseApproved: false,
+      modelId: e4bPin.modelId,
+      sourceCommit: pin.sourceCommit,
+      archive: e4bPin.archive,
+      native: e4bPin.native,
+      browser: {
+        proof,
+        verifierSha256: verifier,
+        journalSha256: hash(8001),
+        metrics: {
+          questions: e4bCohort.questions,
+          cohort: e4bCohort,
+          meetsUpstreamMetricThresholds: true,
+          top1Agreement: 0.99,
+          meanAbsDp: 0.01
+        }
+      }
+    };
+    assert.doesNotThrow(() => assertE4bReceipt(receipt));
+    assert.throws(
+      () => assertE4bReceipt({...receipt, browser: {...receipt.browser, verifierSha256: hash(8002)}}),
+      /Unknown raw/u
+    );
+    const file = join(dir, e4bEvidencePath);
+    mkdirSync(dirname(file), {recursive: true});
+    const bytes = Buffer.from(JSON.stringify(receipt));
+    writeFileSync(file, bytes);
+    commit('synthetic receipt');
+    assert.throws(() => checkCommittedE4bReceipt(dir), /No reviewed committed/u);
+    receiptPins.push(sha256(bytes));
+    assert.equal(checkCommittedE4bReceipt(dir).status, 'committed-e4b-evidence-pin-verified');
+    verifierPins.splice(0, 1, hash(8002));
+    assert.throws(() => checkCommittedE4bReceipt(dir), /Unknown raw/u);
+    verifierPins.splice(0, 1, verifier);
+    const altered = Buffer.from(
+      JSON.stringify({
+        ...receipt,
+        browser: {
+          ...receipt.browser,
+          proof: {
+            ...proof,
+            remote: {...proof.remote, verified206Sha256: hash(8003)}
+          }
+        }
+      })
+    );
+    writeFileSync(file, altered);
+    commit('synthetic tamper');
+    assert.throws(() => checkCommittedE4bReceipt(dir), /differs from its reviewed digest/u);
+    receiptPins.splice(0, 1, sha256(altered));
+    assert.throws(() => checkCommittedE4bReceipt(dir), /pinned first 4 MiB/u);
+  } finally {
+    pin.sourceCommit = previousSource;
+    verifierPins.splice(0, verifierPins.length, ...previousVerifierPins);
+    receiptPins.splice(0, receiptPins.length, ...previousReceiptPins);
+    rmSync(dir, {recursive: true, force: true});
+  }
 });
 
 test('permits the release test registration and rejects changes to package build inputs', () => {
