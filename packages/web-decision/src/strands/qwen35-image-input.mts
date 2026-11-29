@@ -152,14 +152,21 @@ function tiffOrientationValue(bytes: Uint8Array, entry: number, origin: number, 
   }
 }
 
-function tiffOrientation(bytes: Uint8Array): number | undefined {
+function tiffDirectoryEntries(bytes: Uint8Array, directory: number, little: boolean, allowIncomplete: boolean): number {
+  if (!allowIncomplete) return readU16(bytes, directory, little);
+  const remaining = bytes.length - directory - 2;
+  if (remaining < 0) return 0;
+  return Math.min(readU16(bytes, directory, little), Math.floor(remaining / 12));
+}
+
+function tiffOrientation(bytes: Uint8Array, allowIncompleteIfd = false): number | undefined {
   const offset = hasAscii(bytes, 0, 'Exif\0\0') ? 6 : 0;
   if (offset + 8 > bytes.length) throw new TypeError('Image EXIF header is truncated.');
   const little = hasAscii(bytes, offset, 'II');
   if (!little && !hasAscii(bytes, offset, 'MM')) throw new TypeError('Image EXIF byte order is invalid.');
   if (readU16(bytes, offset + 2, little) !== 42) throw new TypeError('Image EXIF signature is invalid.');
   const directory = offset + readU32(bytes, offset + 4, little);
-  const entries = readU16(bytes, directory, little);
+  const entries = tiffDirectoryEntries(bytes, directory, little, allowIncompleteIfd);
   for (let index = 0; index < entries; index += 1) {
     const entry = directory + 2 + index * 12;
     const tag = readU16(bytes, entry, little);
@@ -319,7 +326,7 @@ function wholePngChunk(bytes: Uint8Array, data: Uint8Array): Uint8Array {
   return bytes.subarray(start, start + data.length + 12);
 }
 
-function joinPngChunks(parts: Uint8Array[]): Uint8Array {
+function joinImageParts(parts: Uint8Array[]): Uint8Array {
   const output = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let offset = 0;
   for (const part of parts) {
@@ -344,7 +351,7 @@ function normalizedPngSingletons(bytes: Uint8Array, chunks: PngTextChunk[], chos
     if (type === 'iCCP' && chosen.get(type) !== data) continue;
     parts.push(raw(data));
   }
-  return joinPngChunks(parts);
+  return joinImageParts(parts);
 }
 
 function canonicalizePngSingletons(bytes: Uint8Array): Uint8Array {
@@ -404,7 +411,7 @@ function pngWithImageData(bytes: Uint8Array, imageData: Uint8Array): Uint8Array 
       added = true;
     } else parts.push(wholePngChunk(bytes, data));
   }
-  return joinPngChunks(parts);
+  return joinImageParts(parts);
 }
 
 const PNG_BITMAP_CHUNKS = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND']);
@@ -431,7 +438,7 @@ function packedAdam7Bitmap(bytes: Uint8Array): Uint8Array {
   if (defaultPalette)
     parts.splice(2, 0, ...defaultPngPalette(1 << bytes[24]!, chunks.find(({type}) => type === 'tRNS')?.data));
   // Keep orientation and other metadata in the original PNG, outside the pixel decoder.
-  return joinPngChunks(parts);
+  return joinImageParts(parts);
 }
 
 function validatePngImageData(bytes: Uint8Array, header: ImageHeader): Uint8Array {
@@ -536,9 +543,28 @@ function readJpegFrame(bytes: Uint8Array, offset: number, length: number, marker
   };
 }
 
+function jpegExifOrientation(parts: Uint8Array[], hasJfifDpi: boolean): number | undefined {
+  if (parts.length === 0) return undefined;
+  // Pillow joins the APP1 EXIF payloads before reading the first TIFF directory.
+  const tiff = parts.length === 1 ? parts[0]! : joinImageParts(parts);
+  if (tiff.length === 0) return undefined;
+  try {
+    return tiffOrientation(tiff, true);
+  } catch (error) {
+    // Without JFIF DPI, Pillow eagerly reads EXIF to find it and keeps the image upright on malformed TIFF.
+    if (!hasJfifDpi && error instanceof TypeError) return 1;
+    throw error;
+  }
+}
+
+function jpegHasJfifDpi(bytes: Uint8Array, offset: number, length: number): boolean {
+  return length >= 14 && hasAscii(bytes, offset + 2, 'JFIF') && (bytes[offset + 9] === 1 || bytes[offset + 9] === 2);
+}
+
 function jpegHeader(bytes: Uint8Array): JpegFrame & {orientation: number} {
   let offset = 2;
-  let orientation: number | undefined;
+  const exifParts: Uint8Array[] = [];
+  let hasJfifDpi = false;
   let xmp = '';
   let frame: JpegFrame | undefined;
   let marker: number | undefined;
@@ -548,8 +574,9 @@ function jpegHeader(bytes: Uint8Array): JpegFrame & {orientation: number} {
     if (marker === undefined || marker === 0xd9 || marker === 0xda) break;
     if (jpegStandaloneMarker(marker)) continue;
     const length = jpegSegmentLength(bytes, offset);
-    if (marker === 0xe1 && hasAscii(bytes, offset + 2, 'Exif\0\0'))
-      orientation = tiffOrientation(bytes.subarray(offset + 2, offset + length));
+    hasJfifDpi ||= marker === 0xe0 && jpegHasJfifDpi(bytes, offset, length);
+    if (marker === 0xe1 && length >= 8 && hasAscii(bytes, offset + 2, 'Exif\0\0'))
+      exifParts.push(bytes.subarray(offset + 8, offset + length));
     else if (marker === 0xe1 && hasAscii(bytes, offset + 2, 'http://ns.adobe.com/xap/1.0/\0'))
       xmp = new TextDecoder().decode(bytes.subarray(offset + 31, offset + length));
     if (JPEG_FRAME_MARKERS.includes(marker)) frame = readJpegFrame(bytes, offset, length, marker);
@@ -558,7 +585,7 @@ function jpegHeader(bytes: Uint8Array): JpegFrame & {orientation: number} {
   if (!frame) throw new TypeError('JPEG has no supported frame header.');
   // Magick accepts a lossless JPEG missing EOI. Pillow requires it to decode.
   if (frame.losslessJpeg) assertCompleteLosslessJpeg(bytes, marker, offset - 2);
-  return {...frame, orientation: orientation ?? xmpOrientation(xmp)};
+  return {...frame, orientation: jpegExifOrientation(exifParts, hasJfifDpi) ?? xmpOrientation(xmp)};
 }
 
 function webpHeader(bytes: Uint8Array): {width: number; height: number; orientation: number} {
