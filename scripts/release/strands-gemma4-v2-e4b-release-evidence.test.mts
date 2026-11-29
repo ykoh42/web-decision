@@ -166,6 +166,7 @@ test('rejects one-range or previous-candidate evidence, partial cold coverage an
     {...original.remote, cacheEntries: e4bPin.cold.cacheEntries - 1},
     {...original.remote, cacheBytes: e4bPin.cold.cacheBytes - 1},
     {...original.remote, producerSha256: hash(100)},
+    {...original.remote, producerSha256: '671b96917991c6eabc73f655b2574f1bc3145898a53abc2c623365fb399e1f1b'},
     {...original.remote, planSha256: hash(100)}
   ])
     assert.throws(() => assertE4bBrowserProof({...original, remote}));

@@ -57,7 +57,7 @@ export const e4bPin = {
     cacheEntries: 10213,
     cacheBytes: 15436953885,
     planSha256: 'e411980ebc99129a5fc594c8a6b68d26d18ecf097f4c412b2b3eb6e783ec85e1',
-    producerSha256: '671b96917991c6eabc73f655b2574f1bc3145898a53abc2c623365fb399e1f1b'
+    producerSha256: 'c61b2a66c084e6753a11d6ad206dd7e180ecaf8a570c09923dfed87ce0fa1081'
   }
 } as const;
 
