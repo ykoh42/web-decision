@@ -191,6 +191,80 @@ test('session disposal attempts both cleanup actions and rejects future preparat
   }
 });
 
+test('disposing a pending offline readiness check cancels its cached asset stream', async () => {
+  const f = fixture();
+  let started!: () => void;
+  const began = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let cancelled = false;
+  f.cache.match = async () =>
+    new Response(
+      new ReadableStream({
+        pull() {
+          started();
+          return new Promise(() => {});
+        },
+        cancel() {
+          cancelled = true;
+        }
+      })
+    );
+  try {
+    const prep = createE4BV1OfflinePreparation(f);
+    const result = prep.isOfflineReady();
+    await began;
+    prep.dispose();
+    await assert.rejects(result, {code: 'SESSION_CLOSED'});
+    await Promise.resolve();
+    assert.equal(cancelled, true, 'a disposed session must cancel the pending cached response body');
+  } finally {
+    f.restore();
+  }
+});
+
+test('cancelling one offline readiness check does not cancel a concurrent check', async () => {
+  const f = fixture();
+  const cancelled = [false, false];
+  let requests = 0,
+    started!: () => void;
+  const began = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  f.cache.match = async () => {
+    const index = requests++;
+    return new Response(
+      new ReadableStream({
+        pull() {
+          if (requests === 2) started();
+          return new Promise(() => {});
+        },
+        cancel() {
+          cancelled[index] = true;
+        }
+      })
+    );
+  };
+  try {
+    const prep = createE4BV1OfflinePreparation(f),
+      controller = new AbortController();
+    const first = prep.isOfflineReady(controller.signal),
+      second = prep.isOfflineReady();
+    await began;
+    const reason = new Error('first check cancelled');
+    controller.abort(reason);
+    await assert.rejects(first, (error) => error === reason);
+    await Promise.resolve();
+    assert.deepEqual(cancelled, [true, false]);
+    prep.dispose();
+    await assert.rejects(second, {code: 'SESSION_CLOSED'});
+    await Promise.resolve();
+    assert.deepEqual(cancelled, [true, true]);
+  } finally {
+    f.restore();
+  }
+});
+
 test('rejects missing, aliased and malformed offline dependencies', () => {
   const f = fixture();
   try {

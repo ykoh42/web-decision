@@ -112,21 +112,18 @@ export function createE4BV1OfflinePreparation(
     assertOpen();
     if (signal != null) validateH2oSignal(signal);
     signal?.throwIfAborted();
-    return waitForAbort(
-      () =>
-        waitForAbort(async () => {
-          try {
-            await readAssets(true, signal);
-            for (const source of selected) if (!(await source.hasCompleteOfflineWeights(signal))) return false;
-            return true;
-          } catch (error) {
-            signal?.throwIfAborted();
-            if (error instanceof WebDecisionError && error.code === 'ASSET_LOAD_FAILED') return false;
-            throw error;
-          }
-        }, closed.signal),
-      signal
-    );
+    const combined = signal ? AbortSignal.any([closed.signal, signal]) : closed.signal;
+    return waitForAbort(async () => {
+      try {
+        await readAssets(true, combined);
+        for (const source of selected) if (!(await source.hasCompleteOfflineWeights(combined))) return false;
+        return true;
+      } catch (error) {
+        combined.throwIfAborted();
+        if (error instanceof WebDecisionError && error.code === 'ASSET_LOAD_FAILED') return false;
+        throw error;
+      }
+    }, combined);
   }
   const preparation = createOfflinePreparation(false, async (signal, onProgress) => {
     await readAssets(offline, signal);
