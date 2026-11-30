@@ -93,7 +93,12 @@ def main():
     parser.add_argument("upstream", type=Path)
     parser.add_argument("requests", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--device", choices=("cpu", "mps"), default="cpu")
+    parser.add_argument(
+        "--device",
+        choices=("cpu", "mps"),
+        required=True,
+        help="The upstream CPU engine upcasts the torso to FP32 and needs more than 28 GiB for its weights alone.",
+    )
     parser.add_argument("--no-prefix-cache", action="store_true")
     parser.add_argument("--max-length", type=int)
     parser.add_argument("--max-batch", type=int, default=32)

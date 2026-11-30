@@ -13,6 +13,11 @@ ROOT = Path(__file__).parent
 
 
 class ReferenceInputs(unittest.TestCase):
+    def test_original_reference_rejects_unpinned_engine_versions(self):
+        reference.verify_versions(reference.EXPECTED_VERSIONS)
+        with self.assertRaisesRegex(ValueError, "Unexpected torch version"):
+            reference.verify_versions({**reference.EXPECTED_VERSIONS, "torch": "0.0.0"})
+
     def test_real_fixture_covers_contract_edges_and_batching(self):
         raw = (ROOT / "e4b_reference_requests.json").read_bytes()
         cases = {
