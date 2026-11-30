@@ -101,12 +101,19 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
     };
   });
   const watchdog = setInterval(() => {
-    void statfs(installed).then((fs) => {
-      if (fs.bavail * fs.bsize < 6 * 1024 ** 3) {
-        resourceError = 'Free disk space fell below 6 GiB.';
+    void statfs(installed)
+      .then((fs) => {
+        const memory = execFileSync('memory_pressure', {encoding: 'utf8'});
+        const free = /System-wide memory free percentage:\s*(\d+)%/u.exec(memory);
+        if (!free) throw new Error('Memory pressure information is unavailable.');
+        if (fs.bavail * fs.bsize < 6 * 1024 ** 3) resourceError = 'Free disk space fell below 6 GiB.';
+        else if (Number(free[1]) < 20) resourceError = 'System memory availability fell below 20%.';
+        if (resourceError) void context.close();
+      })
+      .catch((error: unknown) => {
+        resourceError = `Resource monitoring failed: ${String(error)}`;
         void context.close();
-      }
-    });
+      });
   }, 15_000);
   try {
     await page.goto(assets.url());

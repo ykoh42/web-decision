@@ -93,7 +93,12 @@ export async function routeE4BV1LocalCheckpoints(
         await verifyCheckpointFile(handle, inventory);
         const responder = checkpointResponses(inventory, (offset, length) => readRange(handle, offset, length));
         const url = `https://huggingface.co/${entry.repository}/resolve/${entry.revision}/${entry.file}`;
-        const handler = (route: Route) => responder.serve(route);
+        let served = 0;
+        const handler = async (route: Route) => {
+          await responder.serve(route);
+          served++;
+          if (served % 512 === 0) console.log(`E4B ${role}: ${served} verified local range responses`);
+        };
         await context.route(url, handler);
         opened.push({url, handle, handler, inventory, evidence: responder.evidence});
       } catch (error) {
