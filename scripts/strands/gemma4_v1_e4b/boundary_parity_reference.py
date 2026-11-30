@@ -37,6 +37,31 @@ def exact_state(tokenizer, total):
     raise ValueError(f"Unable to construct {total} tokens")
 
 
+def compare_batches(engine, captured):
+    state = "A customer asks a question."
+    questions = {
+        f"question-{i}": {
+            "type": "noul",
+            "instructions": f"Check {i}: " + "more " * (i % 7),
+        }
+        for i in range(33)
+    }
+    batch = {}
+    for budget in (0, 300):
+        for prefix in (True, False):
+            engine.cfg.max_batch_tokens = budget or None
+            engine.cfg.use_prefix_cache = prefix
+            captured.clear()
+            response = engine.evaluate(
+                SystemOneRequest(state=state, questions=questions)
+            )
+            batch[f"{budget}:{int(prefix)}"] = {
+                "calls": list(captured),
+                "response": response.model_dump(),
+            }
+    return batch
+
+
 def run(checkpoint):
     tokenizer = Tokenizer.from_file(str(checkpoint / "tokenizer.json"))
     engine = object.__new__(SystemOneEngine)
@@ -82,27 +107,7 @@ def run(checkpoint):
 
     engine._slot_probs_shared_prefix = shared
     engine._slot_probs_batched = separate
-    state = "A customer asks a question."
-    questions = {
-        f"question-{i}": {
-            "type": "noul",
-            "instructions": f"Check {i}: " + "more " * (i % 7),
-        }
-        for i in range(33)
-    }
-    batch = {}
-    for budget in (0, 300):
-        for prefix in (True, False):
-            engine.cfg.max_batch_tokens = budget or None
-            engine.cfg.use_prefix_cache = prefix
-            captured.clear()
-            response = engine.evaluate(
-                SystemOneRequest(state=state, questions=questions)
-            )
-            batch[f"{budget}:{int(prefix)}"] = {
-                "calls": list(captured),
-                "response": response.model_dump(),
-            }
+    batch = compare_batches(engine, captured)
     engine.cfg.max_batch_tokens = None
     engine.cfg.use_prefix_cache = True
     criteria = {f"option-{i}": None for i in range(255)}
