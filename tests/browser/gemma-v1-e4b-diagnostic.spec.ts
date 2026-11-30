@@ -18,6 +18,7 @@ const request = {
     severity: {type: 'score', instructions: 'How severe is this issue?', criteria: ['low', 'medium', 'high']}
   }
 };
+const cacheProbe = {state: request.state, questions: {duplicate: request.questions.duplicate}};
 type Session = {
   systemOne(input: unknown): Promise<{model: string; answers: Record<string, unknown>; usage: unknown}>;
   dispose(): Promise<void>;
@@ -35,6 +36,7 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
   test.setTimeout(45 * 60_000);
   const archive = required('WEB_DECISION_E4BV1_ARCHIVE');
   const installed = required('WEB_DECISION_E4BV1_INSTALLED');
+  const input = process.env.WEB_DECISION_E4BV1_CACHE_PROBE === '1' ? cacheProbe : request;
   const expectedHash = required('WEB_DECISION_E4BV1_ARCHIVE_SHA256');
   const archiveSha256 = createHash('sha256')
     .update(await readFile(archive))
@@ -141,9 +143,19 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
         void context.close();
       });
   }, 15_000);
+  let cacheWatch: ReturnType<typeof setInterval> | undefined;
   try {
     await page.goto(assets.url());
     await page.waitForFunction(() => Boolean((window as unknown as {webDecision?: unknown}).webDecision));
+    cacheWatch = setInterval(() => {
+      void page
+        .evaluate(async () => ({
+          observations: (window as unknown as {e4bCacheObservations: unknown}).e4bCacheObservations,
+          storage: await navigator.storage.estimate()
+        }))
+        .then((state) => console.log('E4B_CACHE', JSON.stringify(state)))
+        .catch(() => {});
+    }, 30_000);
     const hardware = await page.evaluate(async () => {
       const adapter = await navigator.gpu?.requestAdapter({powerPreference: 'high-performance'});
       if (!adapter || adapter.info.isFallbackAdapter) throw new Error('A physical WebGPU adapter is required.');
@@ -165,12 +177,12 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
           await session.dispose();
         }
       },
-      {id: modelId, input: request}
+      {id: modelId, input}
     );
     expect(resourceError).toBeUndefined();
     expect(result.model).toBe(modelId);
-    expect(Object.keys(result.answers)).toEqual(['route', 'duplicate', 'severity']);
-    expect(result.usage).toEqual({input_tokens: 197, output_tokens: 3});
+    expect(Object.keys(result.answers)).toEqual(Object.keys(input.questions));
+    if (input === request) expect(result.usage).toEqual({input_tokens: 197, output_tokens: 3});
     const gpu = await page.evaluate(async () => {
       const observed = (
         window as unknown as {e4bGpuObservations: {errors: string[]; losses: string[]; shaders: Promise<void>[]}}
@@ -202,7 +214,7 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
           archiveSha256,
           modelId,
           hardware,
-          request,
+          request: input,
           result,
           elapsedMs: Date.now() - started,
           localSources: local.evidence(),
@@ -216,6 +228,7 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
     });
   } finally {
     clearInterval(watchdog);
+    if (cacheWatch) clearInterval(cacheWatch);
     await local.close();
   }
 });
