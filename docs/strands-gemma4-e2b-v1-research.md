@@ -1,6 +1,9 @@
 # Strands Gemma 4 E2B v1 TVM readiness
 
-This is a historical research record. Implementation and release status described below reflect the time of each investigation; see the [package guide](../packages/web-decision/README.md) and [release notes](https://github.com/ykoh42/web-decision/releases) for the current public models.
+This is a historical research record of the private E2B v1 candidate. The
+model is now included in the public catalog; see the [package guide](../packages/web-decision/README.md)
+and [release notes](https://github.com/ykoh42/web-decision/releases) for current support.
+Historical results below do not establish the behavior of a later archive.
 
 The official `261009` tag resolves to `d383ecf8534b13d49b3b567a1b66f88fca6d50ba`. The only change through the then-current Hugging Face HEAD `49942ec11bd4678fa916d6b5f1abf460063bc4db` is the model card's `library_name` field. The recursive file trees match for all 22 other files, including the tokenizer, FP32 LoRA adapter and FP32 pointer head. The checkpoint's provenance identifies `google/gemma-4-E2B-it` revision `3e22461f65e89153144f8adb70e3b8c2cc9845a7` as its BF16 base. [Hub refs](https://huggingface.co/api/models/StrandsAgents/strands-decider-E2B-gemma4-v1-2610/refs) · [Hub commit](https://huggingface.co/StrandsAgents/strands-decider-E2B-gemma4-v1-2610/commit/49942ec11bd4678fa916d6b5f1abf460063bc4db) · [Checkpoint provenance](https://huggingface.co/StrandsAgents/strands-decider-E2B-gemma4-v1-2610/blob/d383ecf8534b13d49b3b567a1b66f88fca6d50ba/provenance.json)
 
@@ -62,4 +65,4 @@ The private browser decoder defaults to the checkpoint's 4,096-token serving win
 
 The separate CPU-WASM build uses the same graph ABI and TypeScript decoder. A four-token real-checkpoint comparison opened 1,677 verified local ranges and returned logits [1.39015329, 1.19158113]. The pinned BF16 torso and original FP32 head returned [1.39806342, 1.18674743]. Both selected the same slot. The six existing typed-question fixtures also matched the original token IDs, pointer positions and rounded API answers calculated from the original logits.
 
-The single-head K/V graph was compiled for WebGPU, and its isolated CPU attention path ran one query against 131,072 keys. This is evidence for the allocator and kernel boundary. Full-window inference, device limits, throughput, and release thresholds require results from the exact package. The package retains the model license and TVM notices. It is private. [Private archive and CPU commands](../scripts/strands/gemma4_v1/candidate/README.md)
+The single-head K/V graph was compiled for WebGPU, and its isolated CPU attention path ran one query against 131,072 keys. This is evidence for the allocator and kernel boundary. Full-window inference, device limits, throughput, and release thresholds require results from the exact package. The private archive retained the model license and TVM notices. [Private archive and CPU commands](../scripts/strands/gemma4_v1/candidate/README.md)

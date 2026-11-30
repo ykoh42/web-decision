@@ -1,9 +1,10 @@
 # Imajev internal integration candidate
 
-The private preview registers `experimental-imajev-4b-candidate` as an
-online-only text-choice route using separately supplied pinned assets. An
-installed preview.33 package ran three real-model cases on one Apple GPU; see
-[the evidence](../../../../experiments/imajev-range-hashes-20261101/README.md).
+A historical private preview registered `experimental-imajev-4b-candidate` as
+an online-only text-choice route using separately supplied pinned assets. The
+current public package does not expose this model. An installed preview.33
+package ran three real-model cases on one Apple GPU; that experiment's evidence
+is not included in this repository.
 The graph's forced index narrowing, broader model quality and device
 compatibility remain unverified. Session unit tests use fake devices, scores
 and weights.
@@ -34,20 +35,19 @@ score does not turn underflowed known probabilities into a uniform tie. This
 intentionally differs from the upstream uniform fallback in that edge case.
 
 Before any public release, broaden the asset, graph, device and model-quality
-checks and review model and asset distribution terms. See the experiment
-README and its linked evidence for the current limitations.
+checks and review model and asset distribution terms.
 
-The current preview.33 installed bundle was also checked on one Apple M4 Pro
+The preview.33 installed bundle was also checked on one Apple M4 Pro
 using a fixed answerable request and a fixed abstention request. Both matched
 the previous GPU scores exactly; this two-request check does not clear the
-forced graph index narrowing or establish representative quality. See the
-[current support record](../../../../docs/model-support/IMAJEV_SUPPORT.md).
+forced graph index narrowing or establish representative quality. The previous
+support record is not included in this repository.
 
 The isolated disposal regression checks are included in the package's default
 test glob. To run them separately:
 
 ```sh
-node --test test/imajev-disposal.test.mjs
+node --import tsx --test test/imajev-disposal.test.mts
 ```
 
 Run this command from `packages/web-decision`; it uses synthetic CPU-backed

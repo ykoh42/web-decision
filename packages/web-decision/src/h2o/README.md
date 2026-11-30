@@ -1,13 +1,15 @@
 # H2O experimental preview adapter
 
-This experimental route connects the pinned H2O plan, tokenizer, range source,
-incremental hashes, TVM owner/upload/runner and choice session through
-`loadDecisionModel`. It uses the path-free pinned projection and inventory and
-supports online HTTP(S) range loading only, without cache, offline loading,
+This is a historical private preview. The current public package does not expose
+H2O through `loadDecisionModel`. The historical experimental route connected
+the pinned H2O plan, tokenizer, range source, incremental hashes, TVM
+owner/upload/runner and choice session through
+`loadDecisionModel`. It used the path-free pinned projection and inventory and
+supported online HTTP(S) range loading only, without cache, offline loading,
 progress callbacks or prefetch. Asset servers
 must support exact byte ranges and expose `Content-Range` across origins.
-The public browser API checks adapter requirements but cannot measure available
-system RAM or reproduce the development host's external resource guard.
+The preview browser API checked adapter requirements but could not measure
+available system RAM or reproduce the development host's external resource guard.
 
 The proposed separately hosted asset directory has the following relative paths:
 
@@ -24,7 +26,7 @@ The 681 inventory files total 2,382,544,174 bytes, including 2,369,736,192
 bytes of converted weights and the tokenizer; the WASM, config, contract and
 metadata are additional. Inventory ranges and whole-file hashes
 must remain byte-for-byte unchanged. `source-evidence.mts` retrieves the pinned
-inventory, and `source.mjs` verifies the path-free projection and manifest
+inventory, and `source.mts` verifies the path-free projection and manifest
 before opening the assets. Every requested range
 requires a correct HTTP 206 and `Content-Range`; cross-origin deployments must
 allow the request and expose that header. No cache or offline mode is supported.
@@ -38,13 +40,16 @@ are signed. Its SHA pin trusts the preparation and package release. The model
 and converted artifacts still need a distribution and license review. The
 proposed directory is a technical contract, not a public deployment.
 
-`test/h2o-packaged-source.test.mjs` packs the actual npm artifact, imports its
-internal modules from an extracted installed layout, and uses a local fake fetch
-backed by the real pinned inventory and small files plus one 64-byte weight.
-It compares both metadata paths' validated plans, checks tampering, and exercises
-the actual tokenizer, loader orchestration and session. Device, runtime, upload
-and inference are simulated. It does not prove the whole model downloads,
-executes, or fits a browser device.
+The historical `test/h2o-packaged-source.test.mts` exercises an older installed
+layout with fake devices and local fixtures. Those fixtures are not included,
+so the test is skipped in a clean checkout; the current public package does not
+include the internal H2O modules it expects. It does not verify the current
+package or establish real-device execution. From `packages/web-decision`, run:
+
+```sh
+node --import tsx --test test/h2o-packaged-source.test.mts
+```
+
 The session has no fixed request-wide question-count cap. Each question is
 separately packed and executed in its own full graph call, sequentially. The
 per-question 512-token and 255-logit limits still apply. Preparation and result

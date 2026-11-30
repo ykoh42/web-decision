@@ -12,7 +12,9 @@ uv run --locked --no-sync --only-group quality pytest -q \
   scripts/ci/test_python_complexity_completion.py \
   scripts/ci/test_python_quality.py \
   scripts/ci/test_workflow_syntax.py \
+  scripts/mapika/test_build_release_tvm.py \
   scripts/test_safe_output.py
+uv run --locked --no-sync --only-group quality python scripts/ci/check_python_complexity_completion.py
 ```
 
 The separate pinned `kev-tvm-operators` job installs `tools/kev-converter/uv.lock` and runs every `test_*.py` suite in `tools/kev-converter`. These tests cover the direct PyTorch-to-TVM converter and do not depend on ONNX conversion helpers.
