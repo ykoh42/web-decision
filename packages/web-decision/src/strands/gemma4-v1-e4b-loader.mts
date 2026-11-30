@@ -163,7 +163,13 @@ export async function loadE4BV1Model(options: E4BV1LoaderOptions, dependencies: 
     const managed: Gemma4V1E4BOwnedRunner = {
       supportsPrefixReuse: owned.supportsPrefixReuse,
       run: owned.run.bind(owned),
-      releaseCachedMemory: owned.releaseCachedMemory.bind(owned),
+      async releaseCachedMemory() {
+        try {
+          await owned.releaseCachedMemory();
+        } finally {
+          for (const source of sourceList) source.releaseCachedMemory();
+        }
+      },
       dispose: () =>
         withGemma4V2Cleanup(
           () => Promise.resolve().then(() => owned.dispose()),

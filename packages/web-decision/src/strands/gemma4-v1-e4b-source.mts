@@ -23,6 +23,9 @@ type Identity = Pick<Inventory, 'repository' | 'revision' | 'file' | 'bytes' | '
 type Options = Readonly<{cache?: AssetCache | null; offline?: boolean; signal?: AbortSignal | null}>;
 const FORMAT = 'web-decision-strands-gemma4-v1-e4b-source-v1';
 const MAX_CHUNK = 8 * 1024 * 1024;
+// A failed persistent write may retain at most 16 MiB per source and session.
+// Three sources can use at most 48 MiB; release and dispose clear these bytes.
+const MAX_TRANSIENT_BYTES = 16 * 1024 * 1024;
 const invalid = (message: string) => new WebDecisionError('INVALID_ASSET', message);
 
 const BASE = {
@@ -215,6 +218,37 @@ export async function openE4BRangeSource(
   }
   validateInventory(inventory, sourceIdentity);
   const closed = new AbortController();
+  const transient = new Map<string, ArrayBuffer>();
+  let transientBytes = 0;
+  function clearTransient() {
+    transient.clear();
+    transientBytes = 0;
+  }
+  function cachedTransient(digest: string) {
+    const bytes = transient.get(digest);
+    if (bytes) {
+      transient.delete(digest);
+      transient.set(digest, bytes);
+    }
+    return bytes;
+  }
+  function rememberTransient(digest: string, bytes: ArrayBuffer) {
+    const previous = transient.get(digest);
+    if (previous) {
+      transient.delete(digest);
+      transientBytes -= previous.byteLength;
+    }
+    while (transientBytes + bytes.byteLength > MAX_TRANSIENT_BYTES) {
+      const oldest = transient.keys().next().value as string | undefined;
+      if (oldest === undefined) break;
+      transientBytes -= transient.get(oldest)!.byteLength;
+      transient.delete(oldest);
+    }
+    if (bytes.byteLength <= MAX_TRANSIENT_BYTES) {
+      transient.set(digest, bytes);
+      transientBytes += bytes.byteLength;
+    }
+  }
   const read = async (offset: number, length: number, signal?: AbortSignal | null) => {
     closed.signal.throwIfAborted();
     sourceOptions.signal?.throwIfAborted();
@@ -232,13 +266,19 @@ export async function openE4BRangeSource(
     try {
       for (let cursor = offset; cursor < offset + length;) {
         const [start, size, digest] = inventory.chunks[findRange(inventory.chunks, cursor)]!;
-        const result = await readVerifiedRange(
-          sourceBase,
-          {path: inventory.file, totalBytes: inventory.bytes, offset: start, length: size, sha256: digest},
-          {cache: sourceOptions.cache, offline: sourceOptions.offline, signal: combined.signal}
-        );
+        let range = cachedTransient(digest);
+        if (!range) {
+          const result = await readVerifiedRange(
+            sourceBase,
+            {path: inventory.file, totalBytes: inventory.bytes, offset: start, length: size, sha256: digest},
+            {cache: sourceOptions.cache, offline: sourceOptions.offline, signal: combined.signal}
+          );
+          combined.signal.throwIfAborted();
+          range = result.bytes;
+          if (sourceOptions.cache && !result.cachedByHash) rememberTransient(digest, range);
+        }
         const count = Math.min(offset + length - cursor, start + size - cursor);
-        output.set(new Uint8Array(result.bytes, cursor - start, count), cursor - offset);
+        output.set(new Uint8Array(range, cursor - start, count), cursor - offset);
         cursor += count;
       }
       combined.signal.throwIfAborted();
@@ -410,7 +450,11 @@ export async function openE4BRangeSource(
         throw invalid('Invalid E4B tensor range.');
       return read(tensor.offset + offset, length, signal);
     },
+    releaseCachedMemory() {
+      clearTransient();
+    },
     dispose() {
+      clearTransient();
       closed.abort(new WebDecisionError('SESSION_CLOSED', 'E4B source is closed.'));
     }
   };

@@ -580,3 +580,155 @@ test(
     }
   }
 );
+
+test('quota failure reuses a bounded verified range until memory is explicitly released', async () => {
+  const {file, identity, inventory} = sample();
+  const raw = new TextEncoder().encode(JSON.stringify(inventory));
+  const unavailable = {
+    async match() {
+      return undefined;
+    },
+    async put() {
+      throw new DOMException('storage full', 'QuotaExceededError');
+    }
+  } as unknown as AssetCache;
+  const network = installFetch(file);
+  try {
+    const source = await openE4BRangeSource(raw, digest(raw), identity, base, {cache: unavailable});
+    const expected = Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(await source.readTensor('first'), expected);
+    const afterFirst = network.count();
+    assert.deepEqual(await source.readTensor('first'), expected);
+    assert.equal(network.count(), afterFirst, 'repeated access must reuse the verified range');
+    source.releaseCachedMemory();
+    assert.deepEqual(await source.readTensor('first'), expected);
+    assert.ok(network.count() > afterFirst, 'explicit release must discard the in-memory fallback');
+    source.dispose();
+  } finally {
+    network.restore();
+  }
+});
+
+test('transient fallback evicts old ranges and never exceeds its two-range budget', async () => {
+  const chunk = 6 * 1024 * 1024;
+  const header = new TextEncoder().encode(
+    JSON.stringify({weights: {dtype: 'F32', shape: [(chunk * 3) / 4], data_offsets: [0, chunk * 3]}})
+  );
+  const file = new Uint8Array(8 + header.length + 3 * chunk);
+  for (let offset = 0; offset < file.length; offset += chunk)
+    file.fill(Math.floor(offset / chunk), offset, Math.min(offset + chunk, file.length));
+  new DataView(file.buffer).setBigUint64(0, BigInt(header.length), true);
+  file.set(header, 8);
+  const identity = {
+    repository: 'test/model',
+    revision: 'test',
+    file: 'weights.safetensors',
+    bytes: file.length,
+    sha256: digest(file),
+    dtype: 'F32'
+  };
+  const chunks: [number, number, string][] = [];
+  for (let offset = 0; offset < file.length; offset += chunk) {
+    const part = file.subarray(offset, Math.min(offset + chunk, file.length));
+    chunks.push([offset, part.length, digest(part)]);
+  }
+  const inventory = {
+    format: 'web-decision-strands-gemma4-v1-e4b-source-v1',
+    ...identity,
+    headerBytes: 8 + header.length,
+    chunks,
+    tensors: {weights: {offset: 8 + header.length, length: chunk * 3, shape: [(chunk * 3) / 4], dtype: 'F32'}}
+  };
+  const raw = new TextEncoder().encode(JSON.stringify(inventory));
+  const unavailable = {
+    async match() {
+      return undefined;
+    },
+    async put() {
+      throw new DOMException('storage full', 'QuotaExceededError');
+    }
+  } as unknown as AssetCache;
+  const network = installFetch(file);
+  try {
+    const source = await openE4BRangeSource(raw, digest(raw), identity, base, {cache: unavailable});
+    await source.readTensorRange('weights', 0, 1);
+    await source.readTensorRange('weights', chunk, 1);
+    await source.readTensorRange('weights', 2 * chunk, 1);
+    const afterThree = network.count();
+    await source.readTensorRange('weights', 2 * chunk, 1);
+    assert.equal(network.count(), afterThree, 'most recent range remains in memory');
+    await source.readTensorRange('weights', 0, 1);
+    assert.equal(network.count(), afterThree + 1, 'oldest range is evicted to stay within budget');
+    source.dispose();
+  } finally {
+    network.restore();
+  }
+});
+
+test('transient fallback never claims offline readiness and can recover after quota is freed', async () => {
+  const {file, identity, inventory} = sample();
+  const raw = new TextEncoder().encode(JSON.stringify(inventory));
+  const entries = new Map<string, Response>();
+  let full = true;
+  const storage = {
+    async match(key: string) {
+      return entries.get(key)?.clone();
+    },
+    async put(key: string, value: Response) {
+      if (full) throw new DOMException('storage full', 'QuotaExceededError');
+      entries.set(key, value.clone());
+    }
+  } as unknown as AssetCache;
+  const network = installFetch(file);
+  try {
+    const source = await openE4BRangeSource(raw, digest(raw), identity, base, {cache: storage});
+    await source.readTensor('first');
+    await assert.rejects(source.prepareWeightsOffline(), {code: 'ASSET_LOAD_FAILED'});
+    assert.equal(await source.hasCompleteOfflineWeights(), false);
+    full = false;
+    await source.prepareWeightsOffline();
+    assert.equal(await source.hasCompleteOfflineWeights(), true);
+    source.dispose();
+    const requests = network.count();
+    const offline = await openE4BRangeSource(raw, digest(raw), identity, base, {cache: storage, offline: true});
+    assert.deepEqual(await offline.readTensor('first'), Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7]));
+    assert.equal(network.count(), requests);
+    offline.dispose();
+  } finally {
+    network.restore();
+  }
+});
+
+test('transient ranges are owned and released independently by each source session', async () => {
+  const {file, identity, inventory} = sample();
+  const raw = new TextEncoder().encode(JSON.stringify(inventory));
+  const unavailable = {
+    async match() {
+      return undefined;
+    },
+    async put() {
+      throw new DOMException('storage full', 'QuotaExceededError');
+    }
+  } as unknown as AssetCache;
+  const network = installFetch(file);
+  try {
+    const first = await openE4BRangeSource(raw, digest(raw), identity, base, {cache: unavailable});
+    const second = await openE4BRangeSource(raw, digest(raw), identity, base, {cache: unavailable});
+    await first.readTensor('first');
+    await second.readTensor('first');
+    const warm = network.count();
+    first.releaseCachedMemory();
+    await second.readTensor('first');
+    assert.equal(network.count(), warm, 'releasing one session must not evict another');
+    await first.readTensor('first');
+    assert.ok(network.count() > warm);
+    first.dispose();
+    const afterFirstDispose = network.count();
+    await second.readTensor('first');
+    assert.equal(network.count(), afterFirstDispose, 'disposing one session must not evict another');
+    second.dispose();
+    await assert.rejects(second.readTensor('first'), {code: 'SESSION_CLOSED'});
+  } finally {
+    network.restore();
+  }
+});
