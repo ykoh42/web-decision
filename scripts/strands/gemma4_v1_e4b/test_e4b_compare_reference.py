@@ -117,6 +117,29 @@ class Comparison(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             self.measured()
 
+    def test_segmented_question_is_not_mistaken_for_full_request(self):
+        case = self.capture["cases"][0]
+        case["selection"] = ["yes"]
+        case["request"] = {
+            **self.request,
+            "questions": {"yes": self.request["questions"]["yes"]},
+        }
+        case["response"]["answers"] = {"yes": case["response"]["answers"]["yes"]}
+        result = self.measured()
+        self.assertEqual(result["questions"], 1)
+        self.assertEqual(result["selection"], {"case": ["yes"]})
+        self.assertIn("not full-request", result["scope"])
+        case["request"]["state"] = "changed"
+        with self.assertRaisesRegex(ValueError, "Segment request differs"):
+            self.measured()
+
+    def test_segment_rejects_reordered_or_unknown_questions(self):
+        case = self.capture["cases"][0]
+        for selection in (["yes", "route"], ["unknown"], ["yes", "yes"]):
+            case["selection"] = selection
+            with self.assertRaises(ValueError):
+                self.measured()
+
 
 if __name__ == "__main__":
     unittest.main()

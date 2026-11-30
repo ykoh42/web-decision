@@ -152,11 +152,33 @@ def compare_row(row, fixtures, actual, seen):
     }
 
 
-def verify_coverage(fixtures, actual, seen):
+def select_case_questions(fixture, case, name):
+    all_names = list(fixture["questions"])
+    names = case.get("selection", all_names)
+    if not isinstance(names, list) or not names or len(set(names)) != len(names):
+        raise ValueError(f"Invalid question selection in {name}")
+    if [question for question in all_names if question in names] != names:
+        raise ValueError(f"Question selection differs from original ordering in {name}")
+    if "selection" in case:
+        request = {
+            **fixture,
+            "questions": {key: fixture["questions"][key] for key in names},
+        }
+        if case.get("request") != request or list(case["request"]["questions"]) != names:
+            raise ValueError(f"Segment request differs from selected original questions in {name}")
+    return names
+
+
+def selected_questions(fixtures, actual):
+    return {
+        name: select_case_questions(fixtures[name]["request"], case, name)
+        for name, case in actual.items()
+    }
+
+
+def verify_coverage(actual, selected, seen):
     expected = {
-        (name, question)
-        for name in actual
-        for question in fixtures[name]["request"]["questions"]
+        (name, question) for name, names in selected.items() for question in names
     }
     observed = {
         (name, question)
@@ -195,13 +217,21 @@ def summarize(actual, results):
 def measure(request_bytes, references, capture):
     fixtures = index_cases(json.loads(request_bytes), "fixture")
     actual = index_cases(capture["cases"], "browser")
+    selected = selected_questions(fixtures, actual)
     results, seen = [], set()
     for reference in references:
         verify_reference(reference, request_bytes)
         for row in reference["rows"]:
+            if row["case"] not in selected or row["name"] not in selected[row["case"]]:
+                continue
             results.append(compare_row(row, fixtures, actual, seen))
-    verify_coverage(fixtures, actual, seen)
-    return summarize(actual, results)
+    verify_coverage(actual, selected, seen)
+    report = summarize(actual, results)
+    report["selection"] = selected
+    report["scope"] = (
+        "Selected per-question answers only; segmented calls are not full-request execution."
+    )
+    return report
 
 
 def main():
