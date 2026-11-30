@@ -17,6 +17,7 @@ const kananaModelId = 'kanana-2-v-decide-3b-2611';
 const kananaManifestSha256 = 'd4e6d1c735b1e61c8e8c941730886e0914f6820d5cc9025fd4ef3de087689eb5';
 const qwen35ModelId = 'strands-decider-2b-qwen3.5-v1-2610';
 const gemma4V1ModelId = 'strands-decider-e2b-gemma4-v1-2610';
+const gemma4V1E4bModelId = 'strands-decider-e4b-gemma4-v1-2610';
 const gemma4V2ModelId = 'strands-decider-e2b-gemma4-v2-2611';
 const gemma4V2E4bModelId = 'strands-decider-e4b-gemma4-v2-2611';
 const gemma4V2E4bNotice = 'STRANDS-GEMMA4-E4B-V2-NOTICE';
@@ -430,7 +431,7 @@ function verifyQwen35Artifacts(
 function verifyGemma4Artifacts(
   distDirectory: string,
   distFiles: readonly string[],
-  directory: 'gemma4-v1' | 'gemma4-v2' | 'gemma4-e4b-v2',
+  directory: 'gemma4-v1' | 'gemma4-v1-e4b' | 'gemma4-v2' | 'gemma4-e4b-v2',
   lock?: BundledArtifactLock
 ): string[] {
   const prefix = directory + '/';
@@ -528,6 +529,24 @@ function verifyGemma4V1LicenseNotice(): string[] {
   return [license, notice];
 }
 
+function verifyGemma4V1E4bLicenseNotice(): string[] {
+  const license = 'STRANDS-GEMMA4-V1-E4B-LICENSE.md';
+  const notice = 'STRANDS-GEMMA4-V1-E4B-NOTICE';
+  assert.equal(
+    createHash('sha256')
+      .update(readFileSync(join(pkg, license)))
+      .digest('hex'),
+    'fb23665dee0c6687360372b516111dc9ed8baf6b4491e6412f71080b969d40ba'
+  );
+  assert.equal(
+    createHash('sha256')
+      .update(readFileSync(join(pkg, notice)))
+      .digest('hex'),
+    '479140ee76086641b4cbafcf4537d0dba528c3fbad3d495b80234ded30f1f1c9'
+  );
+  return [license, notice];
+}
+
 function verifyGemma4V2LicenseNotice(): void {
   const license = readFileSync(join(pkg, 'STRANDS-GEMMA4-V2-LICENSE'));
   assert.equal(license.byteLength, 11_358, 'The pinned Gemma v2 license size changed.');
@@ -567,10 +586,12 @@ function verifyPackageInventory(
 ): void {
   const qwen35 = modelIds.has(qwen35ModelId) ? readBundledArtifactLock(qwen35ModelId) : undefined;
   const gemma4V1 = modelIds.has(gemma4V1ModelId) ? readBundledArtifactLock(gemma4V1ModelId) : undefined;
+  const gemma4V1E4b = modelIds.has(gemma4V1E4bModelId) ? readBundledArtifactLock(gemma4V1E4bModelId) : undefined;
   const gemma4V2 = modelIds.has(gemma4V2ModelId) ? readBundledArtifactLock(gemma4V2ModelId) : undefined;
   const gemma4V2E4b = modelIds.has(gemma4V2E4bModelId) ? readBundledArtifactLock(gemma4V2E4bModelId) : undefined;
   const mapika = modelIds.has(mapikaModelId) ? readBundledArtifactLock(mapikaModelId) : undefined;
   const gemma4V1Notices = gemma4V1 ? verifyGemma4V1LicenseNotice() : [];
+  const gemma4V1E4bNotices = gemma4V1E4b ? verifyGemma4V1E4bLicenseNotice() : [];
   const assetFiles = [
     ...new Set(
       [...modelIds]
@@ -584,6 +605,7 @@ function verifyPackageInventory(
     ...(qwen35 ? qwen35PackageFiles : []),
     ...(mapika ? mapikaPackageFiles : []),
     ...gemma4V1Notices,
+    ...gemma4V1E4bNotices,
     ...assetFiles,
     ...distFiles.map((name) => 'dist/' + name),
     'package.json'
@@ -594,6 +616,7 @@ function verifyPackageInventory(
     ...(qwen35 ? verifyQwen35Artifacts(distDirectory, distFiles, qwen35) : []),
     ...(mapika ? verifyMapikaArtifacts(distDirectory, mapika) : []),
     ...verifyGemma4Artifacts(distDirectory, distFiles, 'gemma4-v1', gemma4V1),
+    ...verifyGemma4Artifacts(distDirectory, distFiles, 'gemma4-v1-e4b', gemma4V1E4b),
     ...verifyGemma4Artifacts(distDirectory, distFiles, 'gemma4-v2', gemma4V2),
     ...verifyGemma4Artifacts(distDirectory, distFiles, 'gemma4-e4b-v2', gemma4V2E4b),
     ...assetFiles.filter((name) => name.endsWith('.wasm'))
@@ -662,6 +685,13 @@ function verifyBuiltChunks(
     );
   }
   for (const {name, text} of chunks) {
+    if (!approvedModelIds.has(gemma4V1E4bModelId)) {
+      assert.doesNotMatch(
+        text,
+        /strands-decider-e4b-gemma4-v1-2610|gemma4-v1-e4b/u,
+        'Pending E4B v1 model or assets leaked into dist/' + name + '.'
+      );
+    }
     if (!approvedModelIds.has(qwen35ModelId)) {
       assert.doesNotMatch(
         text,
