@@ -530,9 +530,20 @@ test('embedding rows preserve all selected IDs across range boundaries without d
     assert.deepEqual(Array.from(layers.subarray(0, 3)), [3, -1, 0]);
     assert.deepEqual(Array.from(layers.subarray(256, 259)), [3, -1, 0]);
     assert.equal(requests - beforeLayer, 1);
+    const beforeAllLayers = requests;
+    for (let layer = 0; layer < 42; layer++) await source.readEmbeddingRows([0], layer);
+    assert.equal(requests - beforeAllLayers, 0, 'verified embedding ranges are reused without persistent cache');
+    source.releaseCachedMemory();
+    await source.readEmbeddingRows([0], 0);
+    assert.equal(requests - beforeAllLayers, 1, 'release discards the transient range');
     await assert.rejects(source.readEmbeddingRows([262144]), {code: 'INVALID_INPUT'});
     await assert.rejects(source.readEmbeddingRows([0], 42), {code: 'INVALID_ASSET'});
     source.dispose();
+    const persistent = await openE4BRangeSource(raw, digest(raw), identity, base, {cache: cache()});
+    const beforePersistent = requests;
+    for (let layer = 0; layer < 42; layer++) await persistent.readEmbeddingRows([0], layer);
+    assert.equal(requests - beforePersistent, 1, 'persistent cache avoids repeated fetches');
+    persistent.dispose();
   } finally {
     globalThis.fetch = original;
   }

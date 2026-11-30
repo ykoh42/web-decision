@@ -23,7 +23,7 @@ type Identity = Pick<Inventory, 'repository' | 'revision' | 'file' | 'bytes' | '
 type Options = Readonly<{cache?: AssetCache | null; offline?: boolean; signal?: AbortSignal | null}>;
 const FORMAT = 'web-decision-strands-gemma4-v1-e4b-source-v1';
 const MAX_CHUNK = 8 * 1024 * 1024;
-// A failed persistent write may retain at most 16 MiB per source and session.
+// Reusable verified ranges may retain at most 16 MiB per source and session.
 // Three sources can use at most 48 MiB; release and dispose clear these bytes.
 const MAX_TRANSIENT_BYTES = 16 * 1024 * 1024;
 const invalid = (message: string) => new WebDecisionError('INVALID_ASSET', message);
@@ -249,7 +249,7 @@ export async function openE4BRangeSource(
       transientBytes += bytes.byteLength;
     }
   }
-  const read = async (offset: number, length: number, signal?: AbortSignal | null) => {
+  const read = async (offset: number, length: number, signal?: AbortSignal | null, retain = false) => {
     closed.signal.throwIfAborted();
     sourceOptions.signal?.throwIfAborted();
     signal?.throwIfAborted();
@@ -275,7 +275,7 @@ export async function openE4BRangeSource(
           );
           combined.signal.throwIfAborted();
           range = result.bytes;
-          if (sourceOptions.cache && !result.cachedByHash) rememberTransient(digest, range);
+          if (!result.cachedByHash && (sourceOptions.cache || retain)) rememberTransient(digest, range);
         }
         const count = Math.min(offset + length - cursor, start + size - cursor);
         output.set(new Uint8Array(range, cursor - start, count), cursor - offset);
@@ -410,7 +410,7 @@ export async function openE4BRangeSource(
       const bytes = new Uint8Array(ids.length * width * 2);
       for (const [index, parts] of groups) {
         const [start, length] = inventory.chunks[index]!;
-        const chunk = await read(start, length, signal);
+        const chunk = await read(start, length, signal, true);
         for (const part of parts) bytes.set(chunk.subarray(part.source, part.source + part.length), part.destination);
       }
       const view = new DataView(bytes.buffer);
