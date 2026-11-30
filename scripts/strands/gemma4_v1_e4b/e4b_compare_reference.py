@@ -1,0 +1,202 @@
+"""Measure original E4B v1 and browser answer differences without selecting a policy.
+
+Browser capture input: {"cases": [{"name": <fixture name>, "response": <systemOne result>}, ...]}.
+Each supplied reference must be the successful output of e4b_streamed_reference.py.
+This diagnostic reports measurements; it does not approve a release.
+"""
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+
+from e4b_full_reference import (
+    BASE_REVISION,
+    BASE_SHA256,
+    MODEL_REVISION,
+    PINS,
+    UPSTREAM_REVISION,
+)
+from e4b_streamed_reference import request_digest
+
+MODEL_ID = "strands-decider-e4b-gemma4-v1-2610"
+
+
+def finite(value, context):
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (float, int))
+        or not math.isfinite(value)
+    ):
+        raise ValueError(f"Expected finite number at {context}")
+    return float(value)
+
+
+def probability(value, context):
+    value = finite(value, context)
+    if not 0 <= value <= 1:
+        raise ValueError(f"Expected probability in [0, 1] at {context}")
+    return value
+
+
+def differences(original, actual, context):
+    if not isinstance(original, dict) or not isinstance(actual, dict):
+        raise ValueError(f"Expected answer object at {context}")
+    kind = original.get("type")
+    if kind not in ("choice", "noul", "score") or actual.get("type") != kind:
+        raise ValueError(f"Answer kind mismatch at {context}")
+    result = {"type": kind}
+    if kind == "noul":
+        expected = probability(original.get("noul"), context + ".original.noul")
+        observed = probability(actual.get("noul"), context + ".browser.noul")
+        result["probabilityDifferences"] = {"true": abs(expected - observed)}
+        return result
+    expected_probs, actual_probs = (
+        original.get("probabilities"),
+        actual.get("probabilities"),
+    )
+    if not isinstance(expected_probs, dict) or not isinstance(actual_probs, dict):
+        raise ValueError(f"Missing option probabilities at {context}")
+    if not expected_probs or set(expected_probs) != set(actual_probs):
+        raise ValueError(f"Option labels differ at {context}")
+    result["probabilityDifferences"] = {
+        label: abs(
+            probability(expected_probs[label], context)
+            - probability(actual_probs[label], context)
+        )
+        for label in expected_probs
+    }
+    result["confidenceDifference"] = abs(
+        probability(original.get("confidence"), context)
+        - probability(actual.get("confidence"), context)
+    )
+    if kind == "choice":
+        if (
+            original.get("choice") not in expected_probs
+            or actual.get("choice") not in actual_probs
+        ):
+            raise ValueError(f"Unknown chosen label at {context}")
+        result["originalChoice"] = original["choice"]
+        result["browserChoice"] = actual["choice"]
+        result["choiceChanged"] = original["choice"] != actual["choice"]
+    else:
+        if original.get("legend") != actual.get("legend"):
+            raise ValueError(f"Score legend differs at {context}")
+        result["scoreDifference"] = abs(
+            finite(original.get("score"), context)
+            - finite(actual.get("score"), context)
+        )
+    return result
+
+
+def index_cases(cases, label):
+    indexed = {}
+    for case in cases:
+        name = case["name"]
+        if name in indexed:
+            raise ValueError(f"Duplicate {label} case: {name}")
+        indexed[name] = case
+    return indexed
+
+
+def verify_reference(reference, request_bytes):
+    if reference.get("status") != "completed-pinned-original-layer-stream":
+        raise ValueError("Reference is not a completed original layer-stream run")
+    for key, expected in (
+        ("checkpointRevision", MODEL_REVISION),
+        ("baseRevision", BASE_REVISION),
+        ("upstreamRevision", UPSTREAM_REVISION),
+        ("requestsSha256", hashlib.sha256(request_bytes).hexdigest()),
+    ):
+        if reference.get(key) != expected:
+            raise ValueError(f"Reference {key} does not match its pin")
+    assets = reference.get("checkpointSha256", {})
+    for name, expected in {"base/model.safetensors": BASE_SHA256, **PINS}.items():
+        if assets.get(name) != expected:
+            raise ValueError(f"Reference asset hash differs: {name}")
+
+
+def measure(request_bytes, references, capture):
+    fixtures = index_cases(json.loads(request_bytes), "fixture")
+    actual = index_cases(capture["cases"], "browser")
+    results = []
+    seen = set()
+    for reference in references:
+        verify_reference(reference, request_bytes)
+        for row in reference["rows"]:
+            case_name, name = row["case"], row["name"]
+            key = (case_name, name)
+            if key in seen:
+                raise ValueError(f"Duplicate reference row: {key}")
+            seen.add(key)
+            if case_name not in fixtures or case_name not in actual:
+                raise ValueError(f"Missing fixture or browser case: {case_name}")
+            fixture = fixtures[case_name]["request"]
+            if row["requestSha256"] != request_digest(fixture):
+                raise ValueError(f"Reference request differs: {case_name}")
+            response = actual[case_name]["response"]
+            if response.get("model") != MODEL_ID:
+                raise ValueError(f"Unexpected browser model in {case_name}")
+            results.append(
+                {
+                    "case": case_name,
+                    "question": name,
+                    **differences(
+                        row["answer"], response["answers"][name], f"{case_name}/{name}"
+                    ),
+                }
+            )
+    expected = {
+        (name, question)
+        for name in actual
+        for question in fixtures[name]["request"]["questions"]
+    }
+    observed = {
+        (name, question)
+        for name, case in actual.items()
+        for question in case["response"]["answers"]
+    }
+    if not seen or seen != expected or observed != expected:
+        raise ValueError("Reference, fixture, and browser question coverage differ")
+    deltas = [
+        delta for row in results for delta in row["probabilityDifferences"].values()
+    ]
+    return {
+        "status": "measured-not-release-approved",
+        "releaseApproved": False,
+        "cases": len(actual),
+        "questions": len(results),
+        "choiceChanges": sum(row.get("choiceChanged", False) for row in results),
+        "maxProbabilityDifference": max(deltas),
+        "meanProbabilityDifference": sum(deltas) / len(deltas),
+        "maxScoreDifference": max((row.get("scoreDifference", 0) for row in results)),
+        "maxConfidenceDifference": max(
+            (row.get("confidenceDifference", 0) for row in results)
+        ),
+        "rows": results,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("requests", type=Path)
+    parser.add_argument("browser_capture", type=Path)
+    parser.add_argument("references", type=Path, nargs="+")
+    args = parser.parse_args()
+    print(
+        json.dumps(
+            measure(
+                args.requests.read_bytes(),
+                [json.loads(path.read_bytes()) for path in args.references],
+                json.loads(args.browser_capture.read_bytes()),
+            ),
+            indent=2,
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
