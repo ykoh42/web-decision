@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-import {join, resolve} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import artifactLock from '../../packages/web-decision/src/catalog/artifacts.lock.json' with {type: 'json'};
 import type {ModelArtifactLock} from '../../packages/web-decision/src/catalog/types.generated.js';
@@ -270,11 +270,36 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   );
   const [mode, prefix, ...extra] = process.argv.slice(7);
   assert.ok(
-    extra.length === 0 && (mode === undefined || (mode === '--split' && prefix)),
-    'Expected optional --split followed by the 32K report prefix.'
+    extra.length === 0 && (mode === undefined || ((mode === '--split' || mode === '--split-a640') && prefix)),
+    'Expected optional --split or --split-a640 followed by the 32K evidence path.'
   );
   let evidence: unknown;
-  if (mode === '--split') {
+  if (mode === '--split-a640') {
+    const source = process.env.WEB_DECISION_SPLIT_TESTED_ROOT;
+    const producerManifest = process.env.WEB_DECISION_SPLIT_PRODUCER_MANIFEST;
+    const checkpoint = process.env.WEB_DECISION_SPLIT_LOCAL_CHECKPOINT;
+    assert.ok(
+      source && producerManifest && checkpoint,
+      'a640 split source, producer manifest, and checkpoint are required.'
+    );
+    assert.equal(
+      reportPath,
+      join(dirname(reportPath), 'playwright.json'),
+      'Expected the original corpus Playwright report.'
+    );
+    const {verifyA640PersistentEvidence} = await import('./strands-gemma4-v2-a640-persistent-evidence.mts');
+    evidence = await verifyA640PersistentEvidence({
+      source,
+      archive: archivePath,
+      installed: installedPackagePath,
+      golden: goldenPath,
+      nativeEvidence: buildEvidencePath,
+      producerManifest,
+      longDirectory: prefix!,
+      corpusDirectory: dirname(reportPath),
+      checkpoint
+    });
+  } else if (mode === '--split') {
     const env = {
       ...process.env,
       WEB_DECISION_RELEASE_ARCHIVE: archivePath,

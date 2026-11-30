@@ -120,7 +120,7 @@ export function passingChromiumRun(bytes: Uint8Array, root: string, file: string
   return run;
 }
 
-function stdoutRecord(run: Record<string, unknown>, prefix: string) {
+export function stdoutRecord(run: Record<string, unknown>, prefix: string) {
   assert.ok(Array.isArray(run.stdout));
   const stdout = run.stdout.map((line) => record(line, 'Playwright stdout').text).join('');
   const entries = stdout.split(/\r?\n/u).filter((line) => line.startsWith(prefix + ' '));

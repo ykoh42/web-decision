@@ -76,6 +76,23 @@ node --import tsx scripts/release/strands-gemma4-v2-release-evidence.mts \
 
 Chromium’s debugger observes unrounded values in the installed scorer. The producer serves archive JavaScript and the pinned tokenizer without development-server transforms. It fails if Chromium parses different bytes, moves the exact scorer breakpoint, or records a different set of questions. The Gemma verifier requires raw evidence for the 1,066 pinned questions and recomputes the upstream criterion. It requires at least 1,000 questions, at least 98% top-1 agreement, and at most 0.02 mean per-question maximum absolute probability difference. Ties use the first code. It checks the exact requests, token counts, output types, choice labels, and structure for all six CPU cases, and records their numerical differences. The Gemma result covers this model on the exact combined archive. The remaining models have separate checks.
 
+## Gemma E2B split evidence preparation for a640
+
+The optional `--split-a640` path is prepared for two independently completed runs using the exact a640 archive and the same persistent Chromium profile. It requires a separate 32,768-token result and the declared 360-request, 1,066-question raw-FP32 cohort, plus an actual model-load public checkpoint range and static assets, a separately verified local checkpoint ledger, offline inference after restarting the browser, both process exit records, resource history, and independent native evidence. The local-seeded run is not a full remote checkpoint download. A 0.7 or 0.8 report or a partial a640 log cannot satisfy these requirements.
+
+The producer manifest allowlist is intentionally empty until the entire executable closure is independently reviewed. After the actual producer and both original runs have completed and been reviewed, a source-only follow-up can pin the reviewed manifest and run the original model-specific command with these additional settings:
+
+```sh
+WEB_DECISION_SPLIT_TESTED_ROOT="$tested_source" \
+WEB_DECISION_SPLIT_PRODUCER_MANIFEST="$reviewed_producer_manifest" \
+WEB_DECISION_SPLIT_LOCAL_CHECKPOINT="$verified_local_checkpoint" \
+node --import tsx scripts/release/strands-gemma4-v2-release-evidence.mts \
+  "$archive" "$installed_package" "$corpus_dir/playwright.json" \
+  "$tvm_build_evidence" "$golden" --split-a640 "$long_dir"
+```
+
+The verifier also rereads and hashes the complete local checkpoint. It emits `releaseApproved: false`; tagging, CI and publication remain separate steps. Before those actual results exist, this path is not a release pass. A verified process receipt records an observed exit and bound files, but is not a cryptographic attestation of the producer session.
+
 ## Gemma split evidence for the reviewed 0.7.0 archive
 
 The original single-producer procedure above remains supported. The split gate uses two Playwright reports for the same tested source and installed archive. The 1,066-question corpus and five CPU-reference cases use byte-preserving archive JavaScript and the pinned tokenizer, with raw scorer capture, image recovery, offline inference, and cleanup. The separate 32,768-token case exercises the installed archive through a Vite consumer. That run did not record browser HTTP response bytes.
