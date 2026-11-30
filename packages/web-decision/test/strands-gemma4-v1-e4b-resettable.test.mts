@@ -133,7 +133,7 @@ test('a failed cleanup is reported and the old runtime is never reused', async (
     }
   };
   const runner = createResettableE4BRunner(first, async () => replacement.runner);
-  await assert.rejects(runner.releaseCachedMemory(), /cleanup failed/u);
+  await assert.rejects(async () => runner.releaseCachedMemory(), /cleanup failed/u);
   assert.equal((await runner.run([], [], new AbortController().signal))[0]?.[0], 2);
   await runner.dispose();
   assert.equal(disposals, 1);

@@ -2,6 +2,7 @@ import {WebDecisionError} from '../kev.js';
 import {createPolyfillWASI, instantiate} from '../runtime/tvm.generated.mjs';
 import {createE4BV1OwnedRunner} from './gemma4-v1-e4b-runner.mjs';
 import {createResettableE4BRunner} from './gemma4-v1-e4b-resettable.mjs';
+import {requestE4BV1Device, waitForE4BV1Runtime} from './gemma4-v1-e4b-startup.mjs';
 import type {E4BV1RunnerFactory} from './gemma4-v1-e4b-loader.mjs';
 import type {Gemma4V1E4BOwnedRunner} from './gemma4-v1-e4b-session.mjs';
 import {
@@ -20,27 +21,15 @@ async function createE4BV1TvmRunnerOnce({
   signal?.throwIfAborted();
   if (typeof navigator === 'undefined' || !navigator.gpu)
     throw new WebDecisionError('UNSUPPORTED_ENVIRONMENT', 'WebGPU is unavailable.');
-  const adapter = await navigator.gpu.requestAdapter({powerPreference: 'high-performance'});
-  signal?.throwIfAborted();
-  if (!adapter) throw new WebDecisionError('UNSUPPORTED_ENVIRONMENT', 'No WebGPU adapter is available.');
-  const limits = adapter.limits;
-  const gpu = await adapter.requestDevice({
-    requiredLimits: {
-      maxBufferSize: limits.maxBufferSize,
-      maxStorageBufferBindingSize: limits.maxStorageBufferBindingSize,
-      maxStorageBuffersPerShaderStage: limits.maxStorageBuffersPerShaderStage,
-      maxComputeWorkgroupStorageSize: limits.maxComputeWorkgroupStorageSize,
-      maxComputeInvocationsPerWorkgroup: limits.maxComputeInvocationsPerWorkgroup
-    }
-  });
+  const gpu = await requestE4BV1Device(navigator.gpu, signal);
   const lifecycle = watchGemma4V2Device(gpu);
+  const startup = combineGemma4V2Signals(lifecycle.signal, signal);
   let runtime: Awaited<ReturnType<typeof instantiate>> | undefined,
     scoped = false;
   try {
-    signal?.throwIfAborted();
-    runtime = await instantiate(graph, createPolyfillWASI());
-    signal?.throwIfAborted();
-    if (lifecycle.lost) throw lifecycle.signal.reason;
+    startup.signal.throwIfAborted();
+    runtime = await waitForE4BV1Runtime(() => instantiate(graph, createPolyfillWASI()), startup.signal);
+    startup.signal.throwIfAborted();
     runtime.initWebGPU(gpu);
     runtime.beginScope();
     scoped = true;
@@ -88,6 +77,8 @@ async function createE4BV1TvmRunnerOnce({
       /* Preserve the load failure. */
     }
     throw error;
+  } finally {
+    startup.close();
   }
 }
 
