@@ -6,7 +6,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import artifactLock from '../../packages/web-decision/src/catalog/artifacts.lock.json' with {type: 'json'};
 import {archiveIdentity, cleanSourceCommit, record} from './curated-gpu-evidence.mts';
-import {collectReleaseEvidenceInputs} from './verify-release-evidence.ts';
+import {collectReleaseEvidenceInputs, type ArchiveInfo} from './verify-release-evidence.ts';
 import {verifyA640LongRecord, verifyOnlineShort} from './strands-gemma4-v2-a640-long-record.mts';
 import {verifyA640OfflineBootstrap} from './strands-gemma4-v2-a640-bootstrap.mts';
 import {a640LongIdentity} from './strands-gemma4-v2-a640-long-policy.mts';
@@ -104,7 +104,12 @@ async function producerManifest(path: string) {
   return {digest, directory: dirname(path), bytes};
 }
 
-async function stage(directory: string, phase: '32k' | 'corpus', producerSha256: string, inputs: unknown) {
+export async function readA640Stage(
+  directory: string,
+  phase: '32k' | 'corpus',
+  producerSha256: string,
+  inputs: unknown
+) {
   assert.equal(await realpath(directory), resolve(directory));
   await assert.rejects(lstat(join(directory, 'failed.json')), {code: 'ENOENT'});
   const raw = phase === '32k' ? 'raw-32k.json' : 'raw-rows.jsonl';
@@ -125,58 +130,43 @@ async function stage(directory: string, phase: '32k' | 'corpus', producerSha256:
   return {files, binding};
 }
 
-export async function verifyA640PersistentEvidence(args: {
-  source: string;
-  archive: string;
-  installed: string;
-  golden: string;
-  nativeEvidence: string;
-  producerManifest: string;
-  longDirectory: string;
-  corpusDirectory: string;
-  checkpoint: string;
+/** Recompute bound raw evidence; callers must independently establish package and producer trust. */
+export async function verifyA640BoundData(options: {
+  longFiles: Record<string, Buffer>;
+  corpusFiles: Record<string, Buffer>;
+  producerSha256: string;
+  producerDirectory: string;
+  inputs: unknown;
+  archive: ArchiveInfo;
+  cpu: Buffer;
+  subset: Buffer;
+  golden: Buffer;
+  catalogSha256: string;
 }) {
-  const producer = await producerManifest(args.producerManifest);
-  const verifierCommit = cleanSourceCommit(verifierRoot);
-  const sourceVerification = assertSplitVerifierSource(verifierRoot, a640LongIdentity.sourceCommit, verifierCommit);
-  assert.equal(await realpath(args.source), resolve(args.source));
-  assert.equal(cleanSourceCommit(args.source), a640LongIdentity.sourceCommit);
-  const {archive, models, catalogSha256} = await collectReleaseEvidenceInputs({
-    archivePath: args.archive,
-    installedPackagePath: args.installed
-  });
-  assert.deepEqual(archiveIdentity(archive), a640LongIdentity.archive);
-  assert.equal(models.length, 6);
-  assert.ok(models.some((model) => model.modelId === modelId));
-  const [cpu, subset, golden] = await Promise.all([
-    regular(join(args.source, GEMMA_V2_CPU_REFERENCE_PATH)),
-    regular(join(args.source, GEMMA_V2_OFFICIAL_SUBSET_PATH)),
-    regular(args.golden)
-  ]);
-  assert.equal(sha(cpu), GEMMA_V2_CPU_REFERENCE_SHA256);
-  assert.equal(sha(subset), GEMMA_V2_OFFICIAL_SUBSET_SHA256);
-  assert.equal(sha(golden), GEMMA_V2_OFFICIAL_GOLDEN_SHA256);
-  const refs = validateGemmaV2CpuReferences(cpu);
-  assert.equal(Object.keys(refs).length, 6);
-  assert.equal(readGemmaV2PublicGoldenRequests(golden, subset).length, 360);
-  const scorer = await findGemmaV2ScorerPin(archive.installedRoot, archive.archiveFiles);
-  assert.equal(scorer.sha256, '8085064019fd3c3a3fc2afd3c429a4ed9487d8f7cb7d6315e84e266be3a28058');
-  const native = await verifySplitNativeBuild(args.nativeEvidence, archive.installedRoot);
-  const inputs = {
-    sourceCommit: a640LongIdentity.sourceCommit,
-    archive: archiveIdentity(archive),
-    catalogSha256,
-    scorer,
-    native,
-    referenceCases: Object.keys(refs),
-    goldenSha256: GEMMA_V2_OFFICIAL_GOLDEN_SHA256,
-    goldenRows: 360,
-    officialQuestions: 1066
+  const {
+    longFiles,
+    corpusFiles,
+    producerSha256,
+    producerDirectory,
+    inputs,
+    archive,
+    cpu,
+    subset,
+    golden,
+    catalogSha256
+  } = options;
+  const longStage = {
+    files: longFiles,
+    binding: assertPersistentStageBindings({phase: '32k', files: longFiles, producerSha256, inputs})
   };
-  const [longStage, corpusStage] = await Promise.all([
-    stage(args.longDirectory, '32k', producer.digest, inputs),
-    stage(args.corpusDirectory, 'corpus', producer.digest, inputs)
-  ]);
+  const corpusStage = {
+    files: corpusFiles,
+    binding: assertPersistentStageBindings({phase: 'corpus', files: corpusFiles, producerSha256, inputs})
+  };
+  verifyA640Resources(longFiles['resources.jsonl']!, longStage.binding.completed);
+  verifyA640Resources(corpusFiles['resources.jsonl']!, corpusStage.binding.completed);
+  const refs = validateGemmaV2CpuReferences(cpu);
+  const scorer = await findGemmaV2ScorerPin(archive.installedRoot, archive.archiveFiles);
   assert.ok(
     Date.parse(String(longStage.binding.process.workerClosedAt)) <=
       Date.parse(String(corpusStage.binding.started.startedAt)),
@@ -184,7 +174,7 @@ export async function verifyA640PersistentEvidence(args: {
   );
   const longRun = passingChromiumRun(
     longStage.files['playwright.json']!,
-    producer.directory,
+    producerDirectory,
     'persistent.spec.ts',
     longTitle
   );
@@ -202,7 +192,7 @@ export async function verifyA640PersistentEvidence(args: {
   for (const [key, value] of Object.entries(parse(rawLong))) assert.deepEqual(summary[key], value);
   const corpusRun = passingChromiumRun(
     corpusStage.files['playwright.json']!,
-    producer.directory,
+    producerDirectory,
     'persistent.spec.ts',
     corpusTitle
   );
@@ -272,6 +262,73 @@ export async function verifyA640PersistentEvidence(args: {
     longProcessSha256: sha(longStage.files['verified-process.json']!),
     expectedOfflineRehash: expectedWarmRehash(inventory)
   });
+  return {long, short, metrics, differences, inventory};
+}
+
+export async function verifyA640PersistentEvidence(args: {
+  source: string;
+  archive: string;
+  installed: string;
+  golden: string;
+  nativeEvidence: string;
+  producerManifest: string;
+  longDirectory: string;
+  corpusDirectory: string;
+  checkpoint: string;
+}) {
+  const producer = await producerManifest(args.producerManifest);
+  const verifierCommit = cleanSourceCommit(verifierRoot);
+  const sourceVerification = assertSplitVerifierSource(verifierRoot, a640LongIdentity.sourceCommit, verifierCommit);
+  assert.equal(await realpath(args.source), resolve(args.source));
+  assert.equal(cleanSourceCommit(args.source), a640LongIdentity.sourceCommit);
+  const {archive, models, catalogSha256} = await collectReleaseEvidenceInputs({
+    archivePath: args.archive,
+    installedPackagePath: args.installed
+  });
+  assert.deepEqual(archiveIdentity(archive), a640LongIdentity.archive);
+  assert.equal(models.length, 6);
+  assert.ok(models.some((model) => model.modelId === modelId));
+  const [cpu, subset, golden] = await Promise.all([
+    regular(join(args.source, GEMMA_V2_CPU_REFERENCE_PATH)),
+    regular(join(args.source, GEMMA_V2_OFFICIAL_SUBSET_PATH)),
+    regular(args.golden)
+  ]);
+  assert.equal(sha(cpu), GEMMA_V2_CPU_REFERENCE_SHA256);
+  assert.equal(sha(subset), GEMMA_V2_OFFICIAL_SUBSET_SHA256);
+  assert.equal(sha(golden), GEMMA_V2_OFFICIAL_GOLDEN_SHA256);
+  const refs = validateGemmaV2CpuReferences(cpu);
+  assert.equal(Object.keys(refs).length, 6);
+  assert.equal(readGemmaV2PublicGoldenRequests(golden, subset).length, 360);
+  const scorer = await findGemmaV2ScorerPin(archive.installedRoot, archive.archiveFiles);
+  assert.equal(scorer.sha256, '8085064019fd3c3a3fc2afd3c429a4ed9487d8f7cb7d6315e84e266be3a28058');
+  const native = await verifySplitNativeBuild(args.nativeEvidence, archive.installedRoot);
+  const inputs = {
+    sourceCommit: a640LongIdentity.sourceCommit,
+    archive: archiveIdentity(archive),
+    catalogSha256,
+    scorer,
+    native,
+    referenceCases: Object.keys(refs),
+    goldenSha256: GEMMA_V2_OFFICIAL_GOLDEN_SHA256,
+    goldenRows: 360,
+    officialQuestions: 1066
+  };
+  const [longStage, corpusStage] = await Promise.all([
+    readA640Stage(args.longDirectory, '32k', producer.digest, inputs),
+    readA640Stage(args.corpusDirectory, 'corpus', producer.digest, inputs)
+  ]);
+  const {long, short, metrics, differences, inventory} = await verifyA640BoundData({
+    longFiles: longStage.files,
+    corpusFiles: corpusStage.files,
+    producerSha256: producer.digest,
+    producerDirectory: producer.directory,
+    inputs,
+    archive,
+    cpu,
+    subset,
+    golden,
+    catalogSha256
+  });
   const checkpoint = await open(args.checkpoint, 'r');
   try {
     await verifyCheckpointFile(checkpoint, inventory);
@@ -283,7 +340,7 @@ export async function verifyA640PersistentEvidence(args: {
     [args.corpusDirectory, 'corpus', corpusStage]
   ] as const)
     assert.deepEqual(
-      (await stage(directory, phase, producer.digest, inputs)).files,
+      (await readA640Stage(directory, phase, producer.digest, inputs)).files,
       snapshot.files,
       'Original stage changed during verification.'
     );

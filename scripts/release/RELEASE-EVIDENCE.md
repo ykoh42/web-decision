@@ -94,7 +94,7 @@ node --import tsx scripts/release/strands-gemma4-v2-release-evidence.mts \
 
 The verifier also rereads and hashes the complete local checkpoint. It emits `releaseApproved: false`; tagging, CI and publication remain separate steps. Before those actual results exist, this path is not a release pass. A verified process receipt records an observed exit and bound files, but is not a cryptographic attestation of the producer session.
 
-The `a640-e2bv2-evidence` workflow runs the portable source-only negative and synthetic checks and a strict bundler-resolution TypeScript check. The additional `strands-gemma4-v2-a640-long-record.test.mts` check reads the locally installed exact a640 package and is run separately where that package exists; it is not represented as a GitHub-hosted binary test. No GPU or original model evidence is available to this workflow.
+The `a640-e2bv2-evidence` workflow runs the portable source-only negative and synthetic checks and a strict bundler-resolution TypeScript check. The additional `strands-gemma4-v2-a640-long-record.test.mts` and `strands-gemma4-v2-a640-e2e.test.mts` checks read the locally installed exact a640 package; the latter also reads the pinned upstream golden. They are run separately where those inputs exist and are not represented as GitHub-hosted binary or model tests. No GPU or original model evidence is available to this workflow.
 
 ## Gemma split evidence for the reviewed 0.7.0 archive
 

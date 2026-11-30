@@ -26,6 +26,7 @@ const allowed = new Set([
   'scripts/release/strands-gemma4-v2-a640-long-record.mts',
   'scripts/release/strands-gemma4-v2-a640-long-record.test.mts',
   'scripts/release/strands-gemma4-v2-a640-reference.test.mts',
+  'scripts/release/strands-gemma4-v2-a640-e2e.test.mts',
   'scripts/release/strands-gemma4-v2-a640-transport.mts',
   'scripts/release/strands-gemma4-v2-a640-transport.test.mts',
   'scripts/release/strands-gemma4-v2-a640-resources.mts',
