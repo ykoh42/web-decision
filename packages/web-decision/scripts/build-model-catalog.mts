@@ -20,6 +20,7 @@ import {
 } from '../src/kev06/direct-contract.js';
 import {KANANA_MODEL_ID, KANANA_REPOSITORY, KANANA_REVISION} from '../src/kanana/contract.mjs';
 import {KANANA_SAFETENSORS_SPEC} from '../src/kanana/safetensors-spec.mjs';
+import {E4B_V1_STATIC} from '../src/strands/gemma4-v1-e4b-assets.mjs';
 import {
   EXPERIMENTAL_KEV_UPSTREAM_MAP_SHA256,
   EXPERIMENTAL_KEV_UPSTREAM_REPOSITORY,
@@ -1063,6 +1064,91 @@ async function createGemma4V1ArtifactLock(model: CuratedModel): Promise<CatalogA
   };
 }
 
+async function createGemma4V1E4BArtifactLock(model: CuratedModel): Promise<CatalogArtifactLock> {
+  const modelId = 'strands-decider-e4b-gemma4-v1-2610';
+  const repository = 'StrandsAgents/strands-decider-E4B-gemma4-v1-2610';
+  const revision = '1344d44397c457f3be34b8ff15c593b41248c6bf';
+  const manifestPath = 'assets/strands-gemma4-v1-e4b/manifest.json';
+  const expected = {
+    'graph.wasm': E4B_V1_STATIC.graph,
+    'decoder-bindings.json': E4B_V1_STATIC.bindings,
+    'base.inventory.json': E4B_V1_STATIC.baseInventory,
+    'adapter.inventory.json': E4B_V1_STATIC.adapterInventory,
+    'head.inventory.json': E4B_V1_STATIC.headInventory
+  };
+  failUnless(
+    model.modelId === modelId &&
+      model.description.adapter === 'strands-gemma4-v1-e4b' &&
+      model.description.checkpoint.repository === repository &&
+      model.description.checkpoint.revision === revision &&
+      model.description.checkpoint.weightSha256 === '0fd1bf62d764747b6f8531dbe153e79655fb0c8cbfdf5c85abae2d658974b944',
+    'Gemma E4B v1 catalog checkpoint differs from its immutable pin.'
+  );
+  const manifestFile = await readJson(path.join(packageRoot, manifestPath));
+  const manifest = manifestFile.value;
+  failUnless(
+    sha256(manifestFile.bytes) === 'a7568cf5670e24a569e1565b9f5bed61b5fb8978fc15c1529d121e94ffb52fe2' &&
+      isRecord(manifest) &&
+      manifest.format === 'web-decision-strands-gemma4-v1-e4b-tvm-artifacts-v1' &&
+      manifest.modelId === modelId &&
+      manifest.backend === 'tvm-webgpu' &&
+      manifest.experimental === true &&
+      isRecord(manifest.files) &&
+      JSON.stringify(manifest.files) === JSON.stringify(expected),
+    'Gemma E4B v1 manifest differs from its immutable pin.'
+  );
+  const bundledRuntimeFiles = await Promise.all(
+    Object.entries(expected).map(async ([name, metadata]) => {
+      const sourcePath = `assets/strands-gemma4-v1-e4b/${name}`;
+      const bytes = await readFile(path.join(packageRoot, sourcePath));
+      failUnless(
+        bytes.byteLength === metadata.bytes && sha256(bytes) === metadata.sha256,
+        'Gemma E4B v1 asset differs: ' + name
+      );
+      return {manifestName: name, sourcePath, ...metadata};
+    })
+  );
+  const canonicalBytes = canonicalManifestBytes(manifest);
+  return {
+    schemaVersion: 1,
+    manifest: {
+      sourcePath: manifestPath,
+      rawSha256: sha256(manifestFile.bytes),
+      canonicalSha256: sha256(canonicalBytes),
+      canonicalBytes: canonicalBytes.byteLength,
+      experimental: true,
+      files: expected
+    },
+    bundledRuntimeFiles,
+    upstreams: [
+      {
+        role: 'base',
+        repository: 'google/gemma-4-E4B-it',
+        revision: 'ee0ef6023621cff504d758262d4e04895a5af4a2',
+        sourcePath: 'model.safetensors',
+        sourceBytes: 15992595884,
+        sourceSha256: 'cfbd3d2f1cd71bd471c37fe2bf8546d5028d41e5736f64e1ca6c6b8893125503'
+      },
+      {
+        role: 'lora',
+        repository,
+        revision,
+        sourcePath: 'lora/adapter_model.safetensors',
+        sourceBytes: 418644768,
+        sourceSha256: '0fd1bf62d764747b6f8531dbe153e79655fb0c8cbfdf5c85abae2d658974b944'
+      },
+      {
+        role: 'head',
+        repository,
+        revision,
+        sourcePath: 'head.safetensors',
+        sourceBytes: 15755752,
+        sourceSha256: '609cd2b6fdd4c65b6b5df1abfcb0c7a60dced2d50322e7610f64f5c92fbba113'
+      }
+    ]
+  };
+}
+
 export async function createModelArtifactLock(
   model: CuratedModel,
   options: Readonly<{directKevArtifactDirectory?: string}> = {}
@@ -1076,6 +1162,7 @@ export async function createModelArtifactLock(
   if (adapter === 'strands-gemma4-v2' || adapter === 'strands-gemma4-v2-e4b')
     return createGemma4V2ArtifactLock(model, adapter);
   if (model.description.adapter === 'strands-gemma4-v1') return createGemma4V1ArtifactLock(model);
+  if (model.description.adapter === 'strands-gemma4-v1-e4b') return createGemma4V1E4BArtifactLock(model);
   throw new Error('No artifact recipe is registered for adapter ' + model.description.adapter + '.');
 }
 
@@ -1224,7 +1311,7 @@ export function publicLoadOptionsForAdapter(adapter: string): readonly string[] 
   if (adapter === 'kanana' || adapter === 'strands-qwen35') return commonOptions;
   if (adapter === 'mapika2b') return [...commonOptions, 'temperature', 'temperatureByType', 'limits'];
   if (adapter === 'strands-gemma4-v2' || adapter === 'strands-gemma4-v2-e4b') return [...commonOptions, 'maxLength'];
-  if (adapter === 'strands-gemma4-v1')
+  if (adapter === 'strands-gemma4-v1' || adapter === 'strands-gemma4-v1-e4b')
     return [...commonOptions, 'maxLength', 'maxBatch', 'maxBatchTokens', 'usePrefixCache'];
   throw new Error('No public load options are defined for adapter ' + adapter + '.');
 }

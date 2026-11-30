@@ -599,6 +599,96 @@
           "sourceSha256": "9e811750f3561cd607ba1fad78ab2ad2f29f8b43a527f07f4e8554f367af6e5c"
         }
       ]
+    },
+    "strands-decider-e4b-gemma4-v1-2610": {
+      "schemaVersion": 1,
+      "manifest": {
+        "sourcePath": "assets/strands-gemma4-v1-e4b/manifest.json",
+        "rawSha256": "a7568cf5670e24a569e1565b9f5bed61b5fb8978fc15c1529d121e94ffb52fe2",
+        "canonicalSha256": "312c4d3290c026a519149178c52a9c8927bfed7185703c9359e568d59230226a",
+        "canonicalBytes": 736,
+        "experimental": true,
+        "files": {
+          "graph.wasm": {
+            "bytes": 5927120,
+            "sha256": "22d0508a753e3d55f1d5b307aa99bacd6f262a0d3adfd46785ddb900f6a14749"
+          },
+          "decoder-bindings.json": {
+            "bytes": 1076661,
+            "sha256": "0aaeaef6044e4e3e005396bfd5907bbf010f203a61d93c6cbedd4add3c1c2adf"
+          },
+          "base.inventory.json": {
+            "bytes": 1175613,
+            "sha256": "93de4a6c10d7ed50b51da6a8c89a4def3b551dca5e1afd68b0842de0f0112b7a"
+          },
+          "adapter.inventory.json": {
+            "bytes": 74559,
+            "sha256": "60e421099cca258e7797d71adbe8d92540a391ff728f4126063c84b4e4277f5b"
+          },
+          "head.inventory.json": {
+            "bytes": 1130,
+            "sha256": "7fa8c94a9dc4af9c7226aa2d5893bd98548bd8e5aa5bf38c4037f7abf818c885"
+          }
+        }
+      },
+      "bundledRuntimeFiles": [
+        {
+          "manifestName": "graph.wasm",
+          "sourcePath": "assets/strands-gemma4-v1-e4b/graph.wasm",
+          "bytes": 5927120,
+          "sha256": "22d0508a753e3d55f1d5b307aa99bacd6f262a0d3adfd46785ddb900f6a14749"
+        },
+        {
+          "manifestName": "decoder-bindings.json",
+          "sourcePath": "assets/strands-gemma4-v1-e4b/decoder-bindings.json",
+          "bytes": 1076661,
+          "sha256": "0aaeaef6044e4e3e005396bfd5907bbf010f203a61d93c6cbedd4add3c1c2adf"
+        },
+        {
+          "manifestName": "base.inventory.json",
+          "sourcePath": "assets/strands-gemma4-v1-e4b/base.inventory.json",
+          "bytes": 1175613,
+          "sha256": "93de4a6c10d7ed50b51da6a8c89a4def3b551dca5e1afd68b0842de0f0112b7a"
+        },
+        {
+          "manifestName": "adapter.inventory.json",
+          "sourcePath": "assets/strands-gemma4-v1-e4b/adapter.inventory.json",
+          "bytes": 74559,
+          "sha256": "60e421099cca258e7797d71adbe8d92540a391ff728f4126063c84b4e4277f5b"
+        },
+        {
+          "manifestName": "head.inventory.json",
+          "sourcePath": "assets/strands-gemma4-v1-e4b/head.inventory.json",
+          "bytes": 1130,
+          "sha256": "7fa8c94a9dc4af9c7226aa2d5893bd98548bd8e5aa5bf38c4037f7abf818c885"
+        }
+      ],
+      "upstreams": [
+        {
+          "role": "base",
+          "repository": "google/gemma-4-E4B-it",
+          "revision": "ee0ef6023621cff504d758262d4e04895a5af4a2",
+          "sourcePath": "model.safetensors",
+          "sourceBytes": 15992595884,
+          "sourceSha256": "cfbd3d2f1cd71bd471c37fe2bf8546d5028d41e5736f64e1ca6c6b8893125503"
+        },
+        {
+          "role": "lora",
+          "repository": "StrandsAgents/strands-decider-E4B-gemma4-v1-2610",
+          "revision": "1344d44397c457f3be34b8ff15c593b41248c6bf",
+          "sourcePath": "lora/adapter_model.safetensors",
+          "sourceBytes": 418644768,
+          "sourceSha256": "0fd1bf62d764747b6f8531dbe153e79655fb0c8cbfdf5c85abae2d658974b944"
+        },
+        {
+          "role": "head",
+          "repository": "StrandsAgents/strands-decider-E4B-gemma4-v1-2610",
+          "revision": "1344d44397c457f3be34b8ff15c593b41248c6bf",
+          "sourcePath": "head.safetensors",
+          "sourceBytes": 15755752,
+          "sourceSha256": "609cd2b6fdd4c65b6b5df1abfcb0c7a60dced2d50322e7610f64f5c92fbba113"
+        }
+      ]
     }
   }
 }

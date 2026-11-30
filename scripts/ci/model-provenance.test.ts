@@ -89,6 +89,7 @@ test('the provenance manifest covers every locked curated model', async () => {
     QWEN_MODEL_ID,
     'strands-decider-e2b-gemma4-v1-2610',
     GEMMA_V2_MODEL_ID,
+    'strands-decider-e4b-gemma4-v1-2610',
     'strands-decider-e4b-gemma4-v2-2611'
   ]);
   assert.deepEqual(manifestIds, catalogIds);
@@ -117,7 +118,8 @@ test('pending Gemma provenance passes main validation and fails release validati
     evidenceOverrides: {[GEMMA_V2_MODEL_ID + '.json']: pending}
   };
   assert.deepEqual((await validateTemporaryManifest(bytes, {...options, allowPending: true})).pendingModelIds, [
-    GEMMA_V2_MODEL_ID
+    GEMMA_V2_MODEL_ID,
+    'strands-decider-e4b-gemma4-v1-2610'
   ]);
   await assert.rejects(
     validateTemporaryManifest(bytes, options),

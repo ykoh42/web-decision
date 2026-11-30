@@ -46,9 +46,10 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
     'mapika-decider-2b-v12',
     'strands-decider-e2b-gemma4-v2-2611',
     'strands-decider-e2b-gemma4-v1-2610',
-    'strands-decider-e4b-gemma4-v2-2611'
+    'strands-decider-e4b-gemma4-v2-2611',
+    'strands-decider-e4b-gemma4-v1-2610'
   ]);
-  assert.equal(MODEL_CATALOG.length, 6);
+  assert.equal(MODEL_CATALOG.length, 7);
 
   const kanana = MODEL_CATALOG_BY_ID['kanana-2-v-decide-3b-2611'];
   assert.equal(kanana, MODEL_CATALOG[0]);
@@ -72,7 +73,10 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
   assert.equal(kananaVerification.priorBundleGpu, 'verified-m4-pro-chromium-157');
   assert.match(kananaVerification.priorEvidence ?? '', /0\.4\.0 archive .*5f4302a2/u);
   assert.match(kananaVerification.priorEvidence ?? '', /0\.8\.0 archive .*69574de1/u);
-  assert.deepEqual(PUBLIC_MODEL_CATALOG_BY_ID[kanana.modelId].description.verification, kananaVerification);
+  assert.deepEqual(
+    PUBLIC_MODEL_CATALOG_BY_ID['kanana-2-v-decide-3b-2611'].description.verification,
+    kananaVerification
+  );
   assert.equal(Object.hasOwn(kanana, 'model'), false);
   assert.equal(Object.hasOwn(kanana.description, 'model'), false);
   assert.equal(Object.hasOwn(kanana.description.assets, 'assetsUrl'), false);
@@ -143,6 +147,10 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
   assert.equal(e4b.description.features.imageChoice?.status, 'implemented');
   assert.equal(e4b.description.verification.currentBundleGpu, 'see-release-evidence');
   assert.ok(e4b.artifacts.manifest.files['gemma4-v2-e4b.json']);
+  const pendingE4bV1 = MODEL_CATALOG_BY_ID['strands-decider-e4b-gemma4-v1-2610'];
+  assert.equal(pendingE4bV1.artifacts.manifest.experimental, true);
+  assert.equal(pendingE4bV1.description.checkpoint.revision, '1344d44397c457f3be34b8ff15c593b41248c6bf');
+  assert.equal((APPROVED_MODEL_IDS as readonly string[]).includes(pendingE4bV1.modelId), false);
 });
 
 test('public generated catalog and model ID type include verified models only', async () => {

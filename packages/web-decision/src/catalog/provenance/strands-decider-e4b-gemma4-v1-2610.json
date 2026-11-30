@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "modelId": "strands-decider-e4b-gemma4-v1-2610",
+  "status": "pending",
+  "unresolved": [
+    "Exact public package GPU inference, upstream conformance and offline restart remain to be verified.",
+    "Conversion and source provenance must be assembled and verified before public registration."
+  ]
+}
