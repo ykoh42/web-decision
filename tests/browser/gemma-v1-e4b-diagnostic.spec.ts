@@ -56,6 +56,32 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.addInitScript(() => {
+    const cacheObservations = {available: !!globalThis.caches, hits: 0, misses: 0, puts: 0, failures: [] as string[]};
+    (window as unknown as {e4bCacheObservations: typeof cacheObservations}).e4bCacheObservations = cacheObservations;
+    if (globalThis.Cache) {
+      const match = Cache.prototype.match;
+      Cache.prototype.match = async function (...args) {
+        try {
+          const response = await match.apply(this, args);
+          if (response) cacheObservations.hits++;
+          else cacheObservations.misses++;
+          return response;
+        } catch (error) {
+          cacheObservations.failures.push(`match: ${String(error)}`);
+          throw error;
+        }
+      };
+      const put = Cache.prototype.put;
+      Cache.prototype.put = async function (...args) {
+        try {
+          await put.apply(this, args);
+          cacheObservations.puts++;
+        } catch (error) {
+          if (cacheObservations.failures.length < 20) cacheObservations.failures.push(`put: ${String(error)}`);
+          throw error;
+        }
+      };
+    }
     const observations: {errors: string[]; losses: string[]; shaders: Promise<void>[]} = {
       errors: [],
       losses: [],
@@ -158,6 +184,10 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
     });
     expect(gpu).toEqual({errors: [], losses: [], rejectedShaders: 0});
     expect(pageErrors).toEqual([]);
+    const cache = await page.evaluate(async () => ({
+      observations: (window as unknown as {e4bCacheObservations: unknown}).e4bCacheObservations,
+      storage: await navigator.storage.estimate()
+    }));
     const served = assets.evidence();
     await verifyGemmaArchiveResources(installed, archiveFiles, served.served, [
       'dist/index.js',
@@ -179,6 +209,7 @@ test('runs E4B v1 from the exact diagnostic package on physical WebGPU', async (
           served,
           gpu,
           pageErrors,
+          cache,
           scope: 'Exact diagnostic package; local verified checkpoint ranges; no full remote or offline validation.'
         })
       )
