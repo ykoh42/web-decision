@@ -132,7 +132,15 @@ def run(checkpoint):
     else:
         choice_256_rejected = False
     boundaries = {}
-    for total in (4095, 4096, 4097):
+    for window, total in (
+        (4096, 4095),
+        (4096, 4096),
+        (4096, 4097),
+        (32768, 32767),
+        (32768, 32768),
+        (32768, 32769),
+    ):
+        engine.model.config.max_length = window
         state = exact_state(tokenizer, total)
         captured.clear()
         try:
@@ -143,9 +151,9 @@ def run(checkpoint):
                 )
             )
         except ValueError:
-            boundaries[str(total)] = {"state": state, "accepted": False}
+            boundaries[f"{window}:{total}"] = {"state": state, "accepted": False}
         else:
-            boundaries[str(total)] = {
+            boundaries[f"{window}:{total}"] = {
                 "state": state,
                 "accepted": True,
                 "calls": list(captured),

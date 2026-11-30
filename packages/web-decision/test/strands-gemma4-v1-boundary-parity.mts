@@ -48,7 +48,10 @@ const reference = JSON.parse(
   boundaries: Record<string, {state: string; accepted: boolean; calls?: Call[]; response?: unknown}>;
 };
 
-async function evaluate(request: unknown, options: {maxBatchTokens?: number; usePrefixCache?: boolean} = {}) {
+async function evaluate(
+  request: unknown,
+  options: {maxBatchTokens?: number; usePrefixCache?: boolean; maxLength?: number} = {}
+) {
   const calls: Call[] = [];
   const session = createGemma4V1E4BSession(
     tokenizer,
@@ -100,13 +103,20 @@ await assert.rejects(
   evaluate({state: '', questions: {q: {type: 'choice', instructions: 'Pick', criteria: {...criteria, extra: null}}}}),
   /at most 255/
 );
-for (const total of [4095, 4096, 4097]) {
-  const expected = reference.boundaries[String(total)]!;
+for (const [window, total] of [
+  [4096, 4095],
+  [4096, 4096],
+  [4096, 4097],
+  [32768, 32767],
+  [32768, 32768],
+  [32768, 32769]
+]) {
+  const expected = reference.boundaries[`${window}:${total}`]!;
   const request = {state: expected.state, questions: {q: {type: 'noul', instructions: 'Check'}}};
   if (!expected.accepted) {
-    await assert.rejects(evaluate(request), /context window/);
+    await assert.rejects(evaluate(request, {maxLength: window}), /context window/);
   } else {
-    const actual = await evaluate(request);
+    const actual = await evaluate(request, {maxLength: window});
     assert.deepEqual(actual, {calls: expected.calls, response: expected.response}, `${total}-token boundary`);
   }
 }
@@ -117,7 +127,7 @@ console.log(
     budgets: [0, 300],
     prefixCache: [true, false],
     choiceCounts: [255, 256],
-    contexts: [4095, 4096, 4097],
+    contexts: [4095, 4096, 4097, 32767, 32768, 32769],
     mismatches: 0
   })
 );
