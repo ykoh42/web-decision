@@ -7,6 +7,9 @@ import {cleanSourceCommit} from './curated-gpu-evidence.mjs';
 
 // Restrict the split to these already-reviewed verifier-only files.
 const verificationFiles = new Set([
+  'packages/web-decision/test/strands-gemma4-v1-curated.test.mts',
+  'packages/web-decision/test/strands-gemma4-v1-e4b-packaged.test.mts',
+  'packages/web-decision/test/strands-gemma4-v1-e4b-runtime.test.mts',
   'scripts/release/strands-gemma4-v1-e4b-candidate.mts',
   'scripts/release/strands-gemma4-v1-e4b-candidate.test.mts',
   'scripts/release/strands-gemma4-v1-e4b-source-link.mts',
