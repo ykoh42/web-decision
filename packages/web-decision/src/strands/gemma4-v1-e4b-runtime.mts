@@ -1,7 +1,9 @@
 import {WebDecisionError} from '../kev.js';
 import {createPolyfillWASI, instantiate} from '../runtime/tvm.generated.mjs';
 import {createE4BV1OwnedRunner} from './gemma4-v1-e4b-runner.mjs';
+import {createResettableE4BRunner} from './gemma4-v1-e4b-resettable.mjs';
 import type {E4BV1RunnerFactory} from './gemma4-v1-e4b-loader.mjs';
+import type {Gemma4V1E4BOwnedRunner} from './gemma4-v1-e4b-session.mjs';
 import {
   combineGemma4V2Signals,
   disposeGemma4V2Runtime,
@@ -9,8 +11,12 @@ import {
   withGemma4V2GpuErrors
 } from './gemma4-v2-gpu-errors.mjs';
 
-/** Create a runner only after the loader has verified the graph and binding bundle. */
-export const createE4BV1TvmRunner: E4BV1RunnerFactory = async ({graph, bindings, sources, signal}) => {
+async function createE4BV1TvmRunnerOnce({
+  graph,
+  bindings,
+  sources,
+  signal
+}: Parameters<E4BV1RunnerFactory>[0]): Promise<Gemma4V1E4BOwnedRunner> {
   signal?.throwIfAborted();
   if (typeof navigator === 'undefined' || !navigator.gpu)
     throw new WebDecisionError('UNSUPPORTED_ENVIRONMENT', 'WebGPU is unavailable.');
@@ -83,4 +89,10 @@ export const createE4BV1TvmRunner: E4BV1RunnerFactory = async ({graph, bindings,
     }
     throw error;
   }
+}
+
+/** Create a runner only after the loader has verified the graph and binding bundle. */
+export const createE4BV1TvmRunner: E4BV1RunnerFactory = async (input) => {
+  const initial = await createE4BV1TvmRunnerOnce(input);
+  return createResettableE4BRunner(initial, (signal) => createE4BV1TvmRunnerOnce({...input, signal}));
 };
