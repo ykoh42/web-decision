@@ -7,7 +7,12 @@ import {archiveIdentity, cleanSourceCommit, sha256} from '../../scripts/release/
 import {verifyArchiveInstall} from '../../scripts/release/verify-release-evidence.ts';
 import {routeGemmaExactArchive, verifyGemmaArchiveResources} from './gemma-v2-exact-archive-page.mjs';
 import {e4bCasePlan, type CaseFixture, type CaseUnit} from './gemma-v1-e4b-case-plan.mjs';
-import {assertCompletedE4BCase, type CaseIdentity, type CaseRecord} from './gemma-v1-e4b-case-record.mjs';
+import {
+  assertCompletedE4BCase,
+  shouldReleaseE4BMemory,
+  type CaseIdentity,
+  type CaseRecord
+} from './gemma-v1-e4b-case-record.mjs';
 import {forbiddenOfflineRequest} from './gemma-v1-e4b-offline-traffic.mjs';
 import {readE4BResources, resourceFailure, watchE4BResources} from './gemma-v1-e4b-persistent-resources.mjs';
 import {
@@ -122,6 +127,25 @@ async function evaluateUnit(page: Page, unit: CaseUnit) {
   );
 }
 
+async function inspectOutcome(
+  unit: CaseUnit,
+  outcome: Awaited<ReturnType<typeof evaluateUnit>>,
+  reference: {path: string; sha256: string} | null
+) {
+  if (outcome.kind === 'result') {
+    expect(unit.expected).toBe('result');
+    expect(outcome.result.model).toBe(modelId);
+    expect(Object.keys(outcome.result.answers)).toEqual(Object.keys(unit.request.questions));
+    if (unit.tokenCount) expect(outcome.result.usage).toEqual({input_tokens: unit.tokenCount, output_tokens: 1});
+    if (unit.expectedUsage) expect(outcome.result.usage).toEqual(unit.expectedUsage);
+    return compareUnit(unit, outcome.result, reference);
+  }
+  expect(unit.expected).toBe('context-overflow');
+  expect(outcome.code).toBe('INVALID_INPUT');
+  expect(outcome.message).toBe('Question q exceeds the 4096-token context window.');
+  return {status: 'boundary-not-numeric', releaseApproved: false as const};
+}
+
 type UnitRun = {
   page: Page;
   units: readonly CaseUnit[];
@@ -153,6 +177,7 @@ async function runUnits({
 }: UnitRun) {
   const runId = randomUUID();
   let precedingReleasedUnitId: string | null = null;
+  let previousReleases = 0;
   try {
     for (const [index, unit] of units.entries()) {
       const prior = existing[index];
@@ -164,22 +189,12 @@ async function runUnits({
       console.log(`E4BV1_CASE_START ${unit.id}`);
       const started = Date.now();
       const outcome = await evaluateUnit(page, unit);
-      if (outcome.kind === 'result') {
-        expect(unit.expected).toBe('result');
-        expect(outcome.result.model).toBe(modelId);
-        expect(Object.keys(outcome.result.answers)).toEqual(Object.keys(unit.request.questions));
-        if (unit.tokenCount) expect(outcome.result.usage).toEqual({input_tokens: unit.tokenCount, output_tokens: 1});
-        if (unit.expectedUsage) expect(outcome.result.usage).toEqual(unit.expectedUsage);
-      } else {
-        expect(unit.expected).toBe('context-overflow');
-        expect(outcome.code).toBe('INVALID_INPUT');
-        expect(outcome.message).toBe('Question q exceeds the 4096-token context window.');
+      const comparison = await inspectOutcome(unit, outcome, references[index]!);
+      const releaseCompleted = shouldReleaseE4BMemory(identities[index]!.releaseMode, previousReleases);
+      if (releaseCompleted) {
+        await page.evaluate(async () => window.e4bCaseSession!.releaseCachedMemory());
+        previousReleases++;
       }
-      const comparison =
-        outcome.kind === 'result'
-          ? await compareUnit(unit, outcome.result, references[index]!)
-          : {status: 'boundary-not-numeric', releaseApproved: false as const};
-      await page.evaluate(async () => window.e4bCaseSession!.releaseCachedMemory());
       const gpu = await gpuState(page);
       expect(gpu).toEqual({errors: [], losses: [], rejectedShaders: 0});
       expect(errors).toEqual([]);
@@ -193,8 +208,8 @@ async function runUnits({
         unit,
         outcome,
         comparison,
-        sameSessionAfterRelease: precedingReleasedUnitId !== null,
-        execution: {runId, precedingReleasedUnitId, releaseCompleted: true},
+        sameSessionAfterRelease: precedingReleasedUnitId !== null && outcome.kind === 'result',
+        execution: {runId, precedingReleasedUnitId, releaseCompleted},
         offlineRequests: [...offlineRequests],
         gpu,
         hardware,
@@ -209,7 +224,7 @@ async function runUnits({
         sha256: sha256(await readFile(paths[index]!)),
         reused: false
       });
-      precedingReleasedUnitId = unit.id;
+      precedingReleasedUnitId = releaseCompleted ? unit.id : null;
       console.log(`E4BV1_CASE_COMPLETE ${unit.id}`);
     }
   } finally {
@@ -253,6 +268,9 @@ test('journals selected E4B v1 offline requests and resumes completed units', as
     .map((name) => name.trim());
   const batchMode = process.env.WEB_DECISION_E4BV1_BATCH_MODE ?? 'split';
   if (batchMode !== 'split' && batchMode !== 'whole') throw new Error('Invalid E4B batch mode.');
+  const releaseMode = process.env.WEB_DECISION_E4BV1_RELEASE_MODE ?? 'once';
+  if (releaseMode !== 'once' && releaseMode !== 'each' && releaseMode !== 'none')
+    throw new Error('Invalid E4B cache release mode.');
   const units = e4bCasePlan(
     fixtures,
     names,
@@ -268,7 +286,8 @@ test('journals selected E4B v1 offline requests and resumes completed units', as
     producerSha256,
     archiveSha256: archive.archiveSha256,
     seedSha256: seed.sha256,
-    referenceSha256: reference?.sha256 ?? null
+    referenceSha256: reference?.sha256 ?? null,
+    releaseMode
   }));
   const paths = units.map((unit) => join(caseDirectory, `${unit.id}.json`));
   const existing = await Promise.all(

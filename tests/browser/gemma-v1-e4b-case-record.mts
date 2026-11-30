@@ -7,6 +7,7 @@ export type CaseIdentity = Readonly<{
   archiveSha256: string;
   seedSha256: string;
   referenceSha256: string | null;
+  releaseMode: 'once' | 'each' | 'none';
 }>;
 export type CaseRecord = Readonly<{
   status: 'completed-case-unit';
@@ -18,10 +19,15 @@ export type CaseRecord = Readonly<{
     | {kind: 'context-overflow'; code: string; message: string};
   comparison: {status: string; releaseApproved: false};
   sameSessionAfterRelease: boolean;
-  execution: {runId: string; precedingReleasedUnitId: string | null; releaseCompleted: true};
+  execution: {runId: string; precedingReleasedUnitId: string | null; releaseCompleted: boolean};
   offlineRequests: readonly string[];
   gpu: {errors: readonly string[]; losses: readonly string[]; rejectedShaders: number};
 }>;
+
+export function shouldReleaseE4BMemory(mode: CaseIdentity['releaseMode'], previousReleases: number) {
+  assert.ok(Number.isSafeInteger(previousReleases) && previousReleases >= 0);
+  return mode === 'each' || (mode === 'once' && previousReleases === 0);
+}
 
 /** Only reuse an exact, fully completed unit under the same producer, archive and seed. */
 export function assertCompletedE4BCase(value: unknown, identity: CaseIdentity, unit: CaseUnit) {
@@ -33,11 +39,16 @@ export function assertCompletedE4BCase(value: unknown, identity: CaseIdentity, u
   assert.deepEqual(record.unit, unit);
   assert.equal(typeof record.sameSessionAfterRelease, 'boolean');
   assert.ok(record.execution && /^[a-f0-9-]{36}$/u.test(record.execution.runId));
-  assert.equal(record.execution.releaseCompleted, true);
+  assert.equal(typeof record.execution.releaseCompleted, 'boolean');
+  if (identity.releaseMode === 'none') assert.equal(record.execution.releaseCompleted, false);
+  if (identity.releaseMode === 'each') assert.equal(record.execution.releaseCompleted, true);
   assert.ok(
     record.execution.precedingReleasedUnitId === null || typeof record.execution.precedingReleasedUnitId === 'string'
   );
-  assert.equal(record.sameSessionAfterRelease, record.execution.precedingReleasedUnitId !== null);
+  assert.equal(
+    record.sameSessionAfterRelease,
+    record.execution.precedingReleasedUnitId !== null && record.outcome.kind === 'result'
+  );
   assert.deepEqual(record.offlineRequests, []);
   assert.deepEqual(record.gpu, {errors: [], losses: [], rejectedShaders: 0});
   assert.equal(record.comparison.releaseApproved, false);
