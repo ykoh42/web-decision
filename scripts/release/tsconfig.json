@@ -16,6 +16,8 @@
     "./verify-release-evidence.test.ts",
     "./tvm-build-evidence.test.ts",
     "./kanana-current-evidence-commit.test.mts",
-    "./mapika-release-evidence.test.mts"
+    "./mapika-release-evidence.test.mts",
+    "./strands-gemma4-v1-e4b-candidate.mts",
+    "./strands-gemma4-v1-e4b-candidate.test.mts"
   ]
 }
