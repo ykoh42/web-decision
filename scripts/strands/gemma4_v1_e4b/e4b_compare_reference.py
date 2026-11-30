@@ -164,8 +164,13 @@ def select_case_questions(fixture, case, name):
             **fixture,
             "questions": {key: fixture["questions"][key] for key in names},
         }
-        if case.get("request") != request or list(case["request"]["questions"]) != names:
-            raise ValueError(f"Segment request differs from selected original questions in {name}")
+        if (
+            case.get("request") != request
+            or list(case["request"]["questions"]) != names
+        ):
+            raise ValueError(
+                f"Segment request differs from selected original questions in {name}"
+            )
     return names
 
 
