@@ -46,8 +46,8 @@ assert.ok(
   'Built example must include its JavaScript'
 );
 assert.ok(
-  !builtFiles.some((path) => /(^|\/)(model\.wasm|params_shard_\d+\.bin)$/.test(path)),
-  'Model assets must remain separate from the example build'
+  builtFiles.some((path) => /^assets\/(?:graph|text|kanana-text-model)-[^/]+\.wasm$/u.test(path)),
+  'Built example must include a model graph'
 );
 console.log(`Example has an installed ${copy.name}@${copy.version} package with resolvable dependencies.`);
-console.log(`Example build has ${builtFiles.length} files and no model WASM or weight shards.`);
+console.log(`Example build has ${builtFiles.length} files, including its model graphs.`);

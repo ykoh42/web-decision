@@ -1,13 +1,12 @@
 # Browser example
 
-Build the package and install a clean copy in this example from the repository root:
+Run the example with the published package from the repository root.
 
 ```sh
-pnpm build:package
-npm ci --prefix examples/basic --ignore-scripts
+npm install --prefix examples/basic --no-save --ignore-scripts web-decision@0.10.0
 npm --prefix examples/basic run dev -- --port 45140 --strictPort
 ```
 
-Open `http://127.0.0.1:45140/`, select an available model and load it. The package downloads and verifies its pinned model files; no asset URL is required. The first download can be large. Unloading disposes the session but does not clear the browser cache. Browser storage and GPU support vary by device.
+Open `http://127.0.0.1:45140/` in a browser with WebGPU. Select a model, click **Load model**, then click **Decide**. The first download can be large. **Unload model** releases the session and keeps downloaded files in the browser cache.
 
-This example keeps a separate npm lockfile to exercise a clean consumer of the workspace package. Reinstall the example after rebuilding the package.
+The [package checks](../../.github/workflows/package-tests.yml) build the workspace package and install it here with `npm ci`.

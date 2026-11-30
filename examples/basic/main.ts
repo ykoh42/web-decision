@@ -38,7 +38,6 @@ if (models.length === 0) {
 }
 
 let model: LoadedDecisionModel | undefined;
-let sessionBlocked = false;
 
 async function runDecision(model: LoadedDecisionModel) {
   const state = element('#state', HTMLTextAreaElement).value;
@@ -53,9 +52,8 @@ async function runDecision(model: LoadedDecisionModel) {
   });
   const selected = answer.answers.decision;
   if (!selected || selected.type !== 'choice') throw new Error('The model returned no choice answer.');
-  const selectedIndex = Number(selected.choice.slice('option-'.length));
-  const selectedOption = options[selectedIndex];
-  if (selectedOption === undefined) throw new Error('The model returned an unknown option.');
+  const selectedOption = criteria[selected.choice];
+  if (typeof selectedOption !== 'string') throw new Error('The model returned an unknown option.');
   return {selected: selectedOption, answer};
 }
 
@@ -73,8 +71,9 @@ load.addEventListener('click', async () => {
     decide.disabled = false;
     unload.disabled = false;
   } catch (error) {
-    status.textContent = `Could not load the model: ${message(error)}. Refresh the page before retrying.`;
-    sessionBlocked = true;
+    status.textContent = `Could not load the model. ${message(error)}`;
+    load.disabled = false;
+    selector.disabled = false;
   } finally {
     loading = false;
   }
@@ -94,15 +93,13 @@ unload.addEventListener('click', async () => {
     load.disabled = false;
     selector.disabled = false;
   } catch (error) {
-    model = current;
-    sessionBlocked = true;
-    status.textContent = `Could not unload the model: ${message(error)}. Refresh the page before trying again.`;
+    status.textContent = `Could not unload the model. Refresh the page to start again. ${message(error)}`;
   }
 });
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!model || sessionBlocked) return;
+  if (!model) return;
   decide.disabled = true;
   unload.disabled = true;
   result.textContent = '';
@@ -111,7 +108,7 @@ form.addEventListener('submit', async (event) => {
     status.textContent = `Selected: ${answer.selected}`;
     result.textContent = JSON.stringify(answer.answer, null, 2);
   } catch (error) {
-    status.textContent = `Could not make a decision: ${message(error)}`;
+    status.textContent = `Could not make a decision. ${message(error)}`;
   } finally {
     decide.disabled = false;
     unload.disabled = false;

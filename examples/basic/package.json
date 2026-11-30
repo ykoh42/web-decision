@@ -10,8 +10,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "web-decision": "file:../../packages/web-decision",
-    "web-decision-release-workspace": "file:../.."
+    "web-decision": "file:../../packages/web-decision"
   },
   "devDependencies": {
     "@types/node": "20.19.43",
