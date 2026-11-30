@@ -40,6 +40,7 @@ PACKAGES = {
     "apache-tvm": "0.27.0.post1",
     "apache-tvm-ffi": "0.1.15.post1",
     "numpy": "2.4.6",
+    "peft": "0.21.0",
     "safetensors": "0.8.0",
     "torch": "2.8.0",
     "transformers": "5.22.2",

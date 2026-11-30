@@ -15,6 +15,28 @@ SPEC.loader.exec_module(MODULE)
 
 
 class TestReleaseEvidenceBuilder(unittest.TestCase):
+    def test_build_environment_rejects_mismatched_peft_version(self):
+        def version(name):
+            return "0.20.0" if name == "peft" else MODULE.PACKAGES[name]
+
+        git_results = ["", MODULE.TVM_REVISION, "", MODULE.EMSDK_REVISION]
+        with (
+            patch.object(MODULE, "git", side_effect=git_results),
+            patch.object(
+                MODULE, "sha", side_effect=lambda path: MODULE.RUNTIME_BC[path.name]
+            ),
+            patch.object(MODULE.importlib.metadata, "version", side_effect=version),
+        ):
+            with self.assertRaisesRegex(ValueError, "Python build packages differ"):
+                MODULE.environment(
+                    Path("/a"),
+                    Path("/b"),
+                    Path("/c"),
+                    Path("/d"),
+                    Path("/e"),
+                    Path("/f"),
+                )
+
     def test_installed_compiler_must_match_pinned_wheel(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
