@@ -1,0 +1,28 @@
+{
+  "format": "web-decision-strands-gemma4-v1-e4b-tvm-artifacts-v1",
+  "modelId": "strands-decider-e4b-gemma4-v1-2610",
+  "backend": "tvm-webgpu",
+  "experimental": true,
+  "files": {
+    "graph.wasm": {
+      "bytes": 5927120,
+      "sha256": "22d0508a753e3d55f1d5b307aa99bacd6f262a0d3adfd46785ddb900f6a14749"
+    },
+    "decoder-bindings.json": {
+      "bytes": 1076661,
+      "sha256": "0aaeaef6044e4e3e005396bfd5907bbf010f203a61d93c6cbedd4add3c1c2adf"
+    },
+    "base.inventory.json": {
+      "bytes": 1175613,
+      "sha256": "93de4a6c10d7ed50b51da6a8c89a4def3b551dca5e1afd68b0842de0f0112b7a"
+    },
+    "adapter.inventory.json": {
+      "bytes": 74559,
+      "sha256": "60e421099cca258e7797d71adbe8d92540a391ff728f4126063c84b4e4277f5b"
+    },
+    "head.inventory.json": {
+      "bytes": 1130,
+      "sha256": "7fa8c94a9dc4af9c7226aa2d5893bd98548bd8e5aa5bf38c4037f7abf818c885"
+    }
+  }
+}
