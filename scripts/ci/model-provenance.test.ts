@@ -730,3 +730,29 @@ function requiredEvidence(value: Buffer | undefined): Buffer {
   if (!value) throw new Error('Synthetic provenance evidence fixture is missing.');
   return value;
 }
+
+test('pending E4B v1 provenance pins original model licenses and exact source lineage', async () => {
+  const id = 'strands-decider-e4b-gemma4-v1-2610';
+  const evidence = JSON.parse(await readFile(join(PACKAGE_ROOT, MODEL_PROVENANCE_EVIDENCE_ROOT, id + '.json'), 'utf8'));
+  const {artifactLock} = await readProductionInputs();
+  validateLockedUpstream(
+    evidence.sourceLineage,
+    (artifactLock as {byModelId: Record<string, unknown>}).byModelId[id],
+    id
+  );
+  assert.equal(evidence.status, 'pending');
+  assert.equal(evidence.upstreamTrainingProvenance.codeRevision, 'unknown');
+  const license = await readFile(join(PACKAGE_ROOT, 'STRANDS-GEMMA4-V1-E4B-LICENSE.md'));
+  assert.equal(license.byteLength, 13146);
+  assert.equal(sha256(license), 'fb23665dee0c6687360372b516111dc9ed8baf6b4491e6412f71080b969d40ba');
+  assert.equal(sha256(license), evidence.referenceFiles.license.sha256);
+  const notice = await readFile(join(PACKAGE_ROOT, 'STRANDS-GEMMA4-V1-E4B-NOTICE'));
+  assert.equal(sha256(notice), evidence.referenceFiles.notice.sha256);
+  for (const text of ['StrandsAgents/strands-decider-E4B-gemma4-v1-2610', 'google/gemma-4-E4B-it', 'Apache'])
+    assert.ok(notice.toString().includes(text), 'Missing E4B attribution: ' + text);
+  const revisionEvidence = await readFile(join(WORKSPACE_ROOT, evidence.sourceRevisionEvidence.path));
+  assert.equal(sha256(revisionEvidence), evidence.sourceRevisionEvidence.sha256);
+  const revisions = JSON.parse(revisionEvidence.toString());
+  assert.equal(revisions.tagRevision, '1344d44397c457f3be34b8ff15c593b41248c6bf');
+  assert.deepEqual(revisions.differentPaths, ['README.md']);
+});

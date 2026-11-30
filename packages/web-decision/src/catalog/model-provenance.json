@@ -85,7 +85,7 @@
       "artifactLockSha256": "83752e5997edacf312eb56d7303ada292af911f6721adce6740e522e18a4ab95",
       "evidence": {
         "path": "src/catalog/provenance/strands-decider-e4b-gemma4-v1-2610.json",
-        "sha256": "dd95f797b64ccbc4d2f94c3c279ab062304eb310702f24af701b6dfa7a8e47ab"
+        "sha256": "35eefbd6ed903ab935c45fb427b80b99bcb5ebeded85b947b4107cf69cd596ec"
       }
     }
   ]

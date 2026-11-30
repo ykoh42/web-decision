@@ -1,0 +1,13 @@
+Gemma 4 E4B v1 decision model
+
+The model-specific TVM graph and browser runtime adapt the architecture and
+pointer-head format of StrandsAgents/strands-decider-E4B-gemma4-v1-2610 at
+revision 1344d44397c457f3be34b8ff15c593b41248c6bf. The Strands model is
+released under Apache License 2.0; its original license is included alongside
+this notice.
+
+The Gemma 4 E4B instruction-tuned base model is by Google DeepMind and is
+identified as Apache-2.0 in its pinned model card. Its weights are retrieved
+from google/gemma-4-E4B-it at revision ee0ef6023621cff504d758262d4e04895a5af4a2.
+The Strands adapter, pointer-head weights and tokenizer are retrieved from the
+pinned Strands repository. Upstream model terms apply to their use.

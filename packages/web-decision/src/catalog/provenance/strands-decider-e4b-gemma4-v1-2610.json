@@ -3,7 +3,75 @@
   "modelId": "strands-decider-e4b-gemma4-v1-2610",
   "status": "pending",
   "unresolved": [
-    "Exact public package GPU inference, upstream conformance and offline restart remain to be verified.",
-    "Conversion and source provenance must be assembled and verified before public registration."
-  ]
+    "Independently reproduce the native TVM graph with complete pinned compiler and checkpoint evidence.",
+    "Validate source and attribution evidence for the exact public package.",
+    "Verify the exact release archive with physical WebGPU, original-reference comparisons, remote loading, and offline restart."
+  ],
+  "sourceLineage": [
+    {
+      "role": "base",
+      "repository": "google/gemma-4-E4B-it",
+      "revision": "ee0ef6023621cff504d758262d4e04895a5af4a2",
+      "path": "model.safetensors",
+      "bytes": 15992595884,
+      "sha256": "cfbd3d2f1cd71bd471c37fe2bf8546d5028d41e5736f64e1ca6c6b8893125503"
+    },
+    {
+      "role": "lora",
+      "repository": "StrandsAgents/strands-decider-E4B-gemma4-v1-2610",
+      "revision": "1344d44397c457f3be34b8ff15c593b41248c6bf",
+      "path": "lora/adapter_model.safetensors",
+      "bytes": 418644768,
+      "sha256": "0fd1bf62d764747b6f8531dbe153e79655fb0c8cbfdf5c85abae2d658974b944"
+    },
+    {
+      "role": "head",
+      "repository": "StrandsAgents/strands-decider-E4B-gemma4-v1-2610",
+      "revision": "1344d44397c457f3be34b8ff15c593b41248c6bf",
+      "path": "head.safetensors",
+      "bytes": 15755752,
+      "sha256": "609cd2b6fdd4c65b6b5df1abfcb0c7a60dced2d50322e7610f64f5c92fbba113"
+    }
+  ],
+  "sourceRevisionEvidence": {
+    "path": "scripts/strands/gemma4_v1_e4b/e4b_source_revision_evidence.json",
+    "sha256": "c83ae327420e3f83648cdf3537e9c7eff4dd9ca30b5f01b19fb02c13a0f98515",
+    "note": "The 261009 tag and current upstream main have identical model assets; their README differs."
+  },
+  "upstreamTrainingProvenance": {
+    "url": "https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v1-2610/resolve/1344d44397c457f3be34b8ff15c593b41248c6bf/provenance.json",
+    "codeRevision": "unknown",
+    "baseRevisionNote": "Upstream records this base revision as inferred; web-decision pins it explicitly."
+  },
+  "referenceFiles": {
+    "modelCard": {
+      "url": "https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v1-2610/resolve/1344d44397c457f3be34b8ff15c593b41248c6bf/README.md",
+      "bytes": 15309,
+      "sha256": "a22ce8ed72b968a527cfb94044dcdb62b6f3648bb9a283d2c7f068e6e02ef77a"
+    },
+    "license": {
+      "path": "packages/web-decision/STRANDS-GEMMA4-V1-E4B-LICENSE.md",
+      "sha256": "fb23665dee0c6687360372b516111dc9ed8baf6b4491e6412f71080b969d40ba",
+      "upstreamUrl": "https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v1-2610/resolve/1344d44397c457f3be34b8ff15c593b41248c6bf/LICENSE.md"
+    },
+    "notice": {
+      "path": "packages/web-decision/STRANDS-GEMMA4-V1-E4B-NOTICE",
+      "sha256": "479140ee76086641b4cbafcf4537d0dba528c3fbad3d495b80234ded30f1f1c9"
+    },
+    "baseModelCard": {
+      "url": "https://huggingface.co/google/gemma-4-E4B-it/resolve/ee0ef6023621cff504d758262d4e04895a5af4a2/README.md",
+      "bytes": 27956,
+      "sha256": "b21e4f69614ccd77baa2f3797d05311040dee07b989cb9f0d25111aa4b605b2c",
+      "licenseUrl": "https://ai.google.dev/gemma/docs/gemma_4_license"
+    }
+  },
+  "distributionScope": "Candidate package contains model-specific TVM graph and bindings, source inventories, and attribution. Base, adapter, readout and tokenizer are retrieved from pinned upstream sources. Runtime behavior and release approval require separate evidence.",
+  "diagnosticBuild": {
+    "status": "diagnostic-not-release-evidence",
+    "graphSha256": "22d0508a753e3d55f1d5b307aa99bacd6f262a0d3adfd46785ddb900f6a14749",
+    "tvmSourceRevision": "7b5acb32bd271342a24130f4ef439ff6c2e52c6c",
+    "emsdkRevision": "d7b4130688bfa348392b921ab04015aa15c4f154",
+    "priorBuildReportSha256": "910f23f5117877ecb3727b95cd01ce07b15da22828365448961c91fafa3a72bd",
+    "limitation": "The earlier build report did not record the Python TVM package version; an independent release rebuild is required."
+  }
 }
