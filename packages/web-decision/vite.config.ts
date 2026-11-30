@@ -105,6 +105,7 @@ export default defineConfig({
       output: {
         assetFileNames(assetInfo) {
           const sourcePath = assetInfo.originalFileName?.replaceAll('\\', '/') ?? '';
+          if (sourcePath.includes('assets/strands-gemma4-v1-e4b/')) return 'gemma4-v1-e4b/[name].[ext]';
           if (sourcePath.includes('assets/strands-gemma4-v1/')) return 'gemma4-v1/[name].[ext]';
           if (sourcePath.includes('assets/strands-gemma4-v2/')) return 'gemma4-v2/[name].[ext]';
           if (sourcePath.includes('assets/strands-gemma4-v2-e4b/')) return 'gemma4-e4b-v2/[name].[ext]';
