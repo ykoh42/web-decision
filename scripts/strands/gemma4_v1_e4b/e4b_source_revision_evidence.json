@@ -1,0 +1,288 @@
+{
+  "repository": "StrandsAgents/strands-decider-E4B-gemma4-v1-2610",
+  "tag": "261009",
+  "tagRevision": "1344d44397c457f3be34b8ff15c593b41248c6bf",
+  "mainRevision": "0fd76a6eac253cbd2cde06015734e987d979e28c",
+  "method": "Hugging Face recursive tree API; Git blob ID, size, and LFS SHA256 for every file",
+  "differentPaths": ["README.md"],
+  "tagFiles": [
+    {
+      "path": ".gitattributes",
+      "gitOid": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+      "size": 1570,
+      "lfsSha256": null
+    },
+    {
+      "path": "chat_template.jinja",
+      "gitOid": "fbe3b59b625cd1b8850ea592d4203df6ec04684b",
+      "size": 18569,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/internal/eval.log",
+      "gitOid": "528c07a10b3dba610254081feba2743a2485fbc3",
+      "size": 6838,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/internal/recipe_heldout.json",
+      "gitOid": "99468db805ea6a5687a4a01bbfb90fb73810277a",
+      "size": 2473,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/health.json",
+      "gitOid": "a26ff172cb9f5639e2b2b0d497c7f2c82a65126a",
+      "size": 310,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/manifest.json",
+      "gitOid": "036d76d63ad530820a953b64a6b70613d1f1db1a",
+      "size": 569,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/paired.json",
+      "gitOid": "48825f460feb298d6eef3fe58ddf3facd90e1446",
+      "size": 2572,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/paired.txt",
+      "gitOid": "44b95e02efcfcd668d81644423c1861aa448a6ba",
+      "size": 2163,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/results.jsonl",
+      "gitOid": "258c438f79fefc670fc08d7815cbee8ff7b949b7",
+      "size": 183741,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/run_meta.json",
+      "gitOid": "27ef2f3d6830dbb9d399ea15935620a340fce485",
+      "size": 1011,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/summary.json",
+      "gitOid": "bc48df26947eb228c5a6a8e4e0bc48bc1004a4a7",
+      "size": 47055,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/summary.json",
+      "gitOid": "9199a7655f18140529b086df854d5ea711c46230",
+      "size": 4540,
+      "lfsSha256": null
+    },
+    {
+      "path": "head.safetensors",
+      "gitOid": "313ddda8f3866a3e0f8065b5d4e5519b61de7f25",
+      "size": 15755752,
+      "lfsSha256": "609cd2b6fdd4c65b6b5df1abfcb0c7a60dced2d50322e7610f64f5c92fbba113"
+    },
+    {
+      "path": "LICENSE.md",
+      "gitOid": "0927197ca8a24e9a476fa5a515021c8c7cd46728",
+      "size": 13146,
+      "lfsSha256": null
+    },
+    {
+      "path": "lora/adapter_config.json",
+      "gitOid": "b0288b91d9d8a73db8689bbf27d289703d24df58",
+      "size": 1167,
+      "lfsSha256": null
+    },
+    {
+      "path": "lora/adapter_model.safetensors",
+      "gitOid": "e97b256dd5ade1e090813972db444f8f448f7325",
+      "size": 418644768,
+      "lfsSha256": "0fd1bf62d764747b6f8531dbe153e79655fb0c8cbfdf5c85abae2d658974b944"
+    },
+    {
+      "path": "MANIFEST.sha256",
+      "gitOid": "b56f0b479682e8361d7e3849914284dd936019bf",
+      "size": 1904,
+      "lfsSha256": null
+    },
+    {
+      "path": "provenance.json",
+      "gitOid": "0089ebc89cdf6540db4eafdbb57283f51a23d743",
+      "size": 994,
+      "lfsSha256": null
+    },
+    {
+      "path": "README.md",
+      "gitOid": "2709ded05fa1102bce47cf4cf90bf9faddef8f4e",
+      "size": 15309,
+      "lfsSha256": null
+    },
+    {
+      "path": "strands_decider_config.json",
+      "gitOid": "47f81b18dfe7bbd8b6569992b58f16ab4928dc7b",
+      "size": 739,
+      "lfsSha256": null
+    },
+    {
+      "path": "tokenizer_config.json",
+      "gitOid": "bd297dce3d66737f7d6f9136691db3ad05991a2f",
+      "size": 3729,
+      "lfsSha256": null
+    },
+    {
+      "path": "tokenizer.json",
+      "gitOid": "90a80fe46a6b9b26b8a06b5f9c9b074e795a5155",
+      "size": 32170223,
+      "lfsSha256": "30383f3ce90a169cbabe9eb3da7bb77988bf906aad2e59184b378f5470ec4dbd"
+    },
+    {
+      "path": "train_config.json",
+      "gitOid": "111f4cb497617c6d9944fb0763a11bf93aad36c6",
+      "size": 1947,
+      "lfsSha256": null
+    }
+  ],
+  "mainFiles": [
+    {
+      "path": ".gitattributes",
+      "gitOid": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+      "size": 1570,
+      "lfsSha256": null
+    },
+    {
+      "path": "chat_template.jinja",
+      "gitOid": "fbe3b59b625cd1b8850ea592d4203df6ec04684b",
+      "size": 18569,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/internal/eval.log",
+      "gitOid": "528c07a10b3dba610254081feba2743a2485fbc3",
+      "size": 6838,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/internal/recipe_heldout.json",
+      "gitOid": "99468db805ea6a5687a4a01bbfb90fb73810277a",
+      "size": 2473,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/health.json",
+      "gitOid": "a26ff172cb9f5639e2b2b0d497c7f2c82a65126a",
+      "size": 310,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/manifest.json",
+      "gitOid": "036d76d63ad530820a953b64a6b70613d1f1db1a",
+      "size": 569,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/paired.json",
+      "gitOid": "48825f460feb298d6eef3fe58ddf3facd90e1446",
+      "size": 2572,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/paired.txt",
+      "gitOid": "44b95e02efcfcd668d81644423c1861aa448a6ba",
+      "size": 2163,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/results.jsonl",
+      "gitOid": "258c438f79fefc670fc08d7815cbee8ff7b949b7",
+      "size": 183741,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/run_meta.json",
+      "gitOid": "27ef2f3d6830dbb9d399ea15935620a340fce485",
+      "size": 1011,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/jevbench-w4096/summary.json",
+      "gitOid": "bc48df26947eb228c5a6a8e4e0bc48bc1004a4a7",
+      "size": 47055,
+      "lfsSha256": null
+    },
+    {
+      "path": "eval/summary.json",
+      "gitOid": "9199a7655f18140529b086df854d5ea711c46230",
+      "size": 4540,
+      "lfsSha256": null
+    },
+    {
+      "path": "head.safetensors",
+      "gitOid": "313ddda8f3866a3e0f8065b5d4e5519b61de7f25",
+      "size": 15755752,
+      "lfsSha256": "609cd2b6fdd4c65b6b5df1abfcb0c7a60dced2d50322e7610f64f5c92fbba113"
+    },
+    {
+      "path": "LICENSE.md",
+      "gitOid": "0927197ca8a24e9a476fa5a515021c8c7cd46728",
+      "size": 13146,
+      "lfsSha256": null
+    },
+    {
+      "path": "lora/adapter_config.json",
+      "gitOid": "b0288b91d9d8a73db8689bbf27d289703d24df58",
+      "size": 1167,
+      "lfsSha256": null
+    },
+    {
+      "path": "lora/adapter_model.safetensors",
+      "gitOid": "e97b256dd5ade1e090813972db444f8f448f7325",
+      "size": 418644768,
+      "lfsSha256": "0fd1bf62d764747b6f8531dbe153e79655fb0c8cbfdf5c85abae2d658974b944"
+    },
+    {
+      "path": "MANIFEST.sha256",
+      "gitOid": "b56f0b479682e8361d7e3849914284dd936019bf",
+      "size": 1904,
+      "lfsSha256": null
+    },
+    {
+      "path": "provenance.json",
+      "gitOid": "0089ebc89cdf6540db4eafdbb57283f51a23d743",
+      "size": 994,
+      "lfsSha256": null
+    },
+    {
+      "path": "README.md",
+      "gitOid": "fa40ba26dfd4e31a897a8be74aa84a9f95ea054f",
+      "size": 15320,
+      "lfsSha256": null
+    },
+    {
+      "path": "strands_decider_config.json",
+      "gitOid": "47f81b18dfe7bbd8b6569992b58f16ab4928dc7b",
+      "size": 739,
+      "lfsSha256": null
+    },
+    {
+      "path": "tokenizer_config.json",
+      "gitOid": "bd297dce3d66737f7d6f9136691db3ad05991a2f",
+      "size": 3729,
+      "lfsSha256": null
+    },
+    {
+      "path": "tokenizer.json",
+      "gitOid": "90a80fe46a6b9b26b8a06b5f9c9b074e795a5155",
+      "size": 32170223,
+      "lfsSha256": "30383f3ce90a169cbabe9eb3da7bb77988bf906aad2e59184b378f5470ec4dbd"
+    },
+    {
+      "path": "train_config.json",
+      "gitOid": "111f4cb497617c6d9944fb0763a11bf93aad36c6",
+      "size": 1947,
+      "lfsSha256": null
+    }
+  ]
+}

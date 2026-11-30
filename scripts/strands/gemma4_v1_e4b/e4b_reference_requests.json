@@ -1,0 +1,519 @@
+[
+  {
+    "name": "mixed",
+    "request": {
+      "state": "The customer was charged twice for one order.",
+      "questions": {
+        "route": {
+          "type": "choice",
+          "instructions": "Which team should review this?",
+          "criteria": {
+            "billing": "Payment issues",
+            "support": "Other issues"
+          }
+        },
+        "duplicate": {
+          "type": "noul",
+          "instructions": "Was the customer charged twice?"
+        },
+        "severity": {
+          "type": "score",
+          "instructions": "How severe is this issue?",
+          "criteria": ["low", "medium", "high"]
+        }
+      }
+    }
+  },
+  {
+    "name": "structured-unicode",
+    "request": {
+      "state": {
+        "text": "고객은 😀 중복 청구를 받음",
+        "refund": false,
+        "items": [1, 2]
+      },
+      "questions": {
+        "결제": {
+          "type": "choice",
+          "instructions": {
+            "task": "담당 부서 선택"
+          },
+          "criteria": {
+            "결제": "결제팀",
+            "배송": "배송팀"
+          }
+        },
+        "confirmed": {
+          "type": "noul",
+          "instructions": "Has a refund been sent?",
+          "criteria": {
+            "true": "confirmed",
+            "false": "not confirmed"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "choice-min",
+    "request": {
+      "state": "",
+      "questions": {
+        "selection": {
+          "type": "choice",
+          "instructions": "Choose one",
+          "criteria": {
+            "left": null,
+            "right": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "choice-max",
+    "request": {
+      "state": "",
+      "questions": {
+        "selection": {
+          "type": "choice",
+          "instructions": "Choose one",
+          "criteria": {
+            "option-000": null,
+            "option-001": null,
+            "option-002": null,
+            "option-003": null,
+            "option-004": null,
+            "option-005": null,
+            "option-006": null,
+            "option-007": null,
+            "option-008": null,
+            "option-009": null,
+            "option-010": null,
+            "option-011": null,
+            "option-012": null,
+            "option-013": null,
+            "option-014": null,
+            "option-015": null,
+            "option-016": null,
+            "option-017": null,
+            "option-018": null,
+            "option-019": null,
+            "option-020": null,
+            "option-021": null,
+            "option-022": null,
+            "option-023": null,
+            "option-024": null,
+            "option-025": null,
+            "option-026": null,
+            "option-027": null,
+            "option-028": null,
+            "option-029": null,
+            "option-030": null,
+            "option-031": null,
+            "option-032": null,
+            "option-033": null,
+            "option-034": null,
+            "option-035": null,
+            "option-036": null,
+            "option-037": null,
+            "option-038": null,
+            "option-039": null,
+            "option-040": null,
+            "option-041": null,
+            "option-042": null,
+            "option-043": null,
+            "option-044": null,
+            "option-045": null,
+            "option-046": null,
+            "option-047": null,
+            "option-048": null,
+            "option-049": null,
+            "option-050": null,
+            "option-051": null,
+            "option-052": null,
+            "option-053": null,
+            "option-054": null,
+            "option-055": null,
+            "option-056": null,
+            "option-057": null,
+            "option-058": null,
+            "option-059": null,
+            "option-060": null,
+            "option-061": null,
+            "option-062": null,
+            "option-063": null,
+            "option-064": null,
+            "option-065": null,
+            "option-066": null,
+            "option-067": null,
+            "option-068": null,
+            "option-069": null,
+            "option-070": null,
+            "option-071": null,
+            "option-072": null,
+            "option-073": null,
+            "option-074": null,
+            "option-075": null,
+            "option-076": null,
+            "option-077": null,
+            "option-078": null,
+            "option-079": null,
+            "option-080": null,
+            "option-081": null,
+            "option-082": null,
+            "option-083": null,
+            "option-084": null,
+            "option-085": null,
+            "option-086": null,
+            "option-087": null,
+            "option-088": null,
+            "option-089": null,
+            "option-090": null,
+            "option-091": null,
+            "option-092": null,
+            "option-093": null,
+            "option-094": null,
+            "option-095": null,
+            "option-096": null,
+            "option-097": null,
+            "option-098": null,
+            "option-099": null,
+            "option-100": null,
+            "option-101": null,
+            "option-102": null,
+            "option-103": null,
+            "option-104": null,
+            "option-105": null,
+            "option-106": null,
+            "option-107": null,
+            "option-108": null,
+            "option-109": null,
+            "option-110": null,
+            "option-111": null,
+            "option-112": null,
+            "option-113": null,
+            "option-114": null,
+            "option-115": null,
+            "option-116": null,
+            "option-117": null,
+            "option-118": null,
+            "option-119": null,
+            "option-120": null,
+            "option-121": null,
+            "option-122": null,
+            "option-123": null,
+            "option-124": null,
+            "option-125": null,
+            "option-126": null,
+            "option-127": null,
+            "option-128": null,
+            "option-129": null,
+            "option-130": null,
+            "option-131": null,
+            "option-132": null,
+            "option-133": null,
+            "option-134": null,
+            "option-135": null,
+            "option-136": null,
+            "option-137": null,
+            "option-138": null,
+            "option-139": null,
+            "option-140": null,
+            "option-141": null,
+            "option-142": null,
+            "option-143": null,
+            "option-144": null,
+            "option-145": null,
+            "option-146": null,
+            "option-147": null,
+            "option-148": null,
+            "option-149": null,
+            "option-150": null,
+            "option-151": null,
+            "option-152": null,
+            "option-153": null,
+            "option-154": null,
+            "option-155": null,
+            "option-156": null,
+            "option-157": null,
+            "option-158": null,
+            "option-159": null,
+            "option-160": null,
+            "option-161": null,
+            "option-162": null,
+            "option-163": null,
+            "option-164": null,
+            "option-165": null,
+            "option-166": null,
+            "option-167": null,
+            "option-168": null,
+            "option-169": null,
+            "option-170": null,
+            "option-171": null,
+            "option-172": null,
+            "option-173": null,
+            "option-174": null,
+            "option-175": null,
+            "option-176": null,
+            "option-177": null,
+            "option-178": null,
+            "option-179": null,
+            "option-180": null,
+            "option-181": null,
+            "option-182": null,
+            "option-183": null,
+            "option-184": null,
+            "option-185": null,
+            "option-186": null,
+            "option-187": null,
+            "option-188": null,
+            "option-189": null,
+            "option-190": null,
+            "option-191": null,
+            "option-192": null,
+            "option-193": null,
+            "option-194": null,
+            "option-195": null,
+            "option-196": null,
+            "option-197": null,
+            "option-198": null,
+            "option-199": null,
+            "option-200": null,
+            "option-201": null,
+            "option-202": null,
+            "option-203": null,
+            "option-204": null,
+            "option-205": null,
+            "option-206": null,
+            "option-207": null,
+            "option-208": null,
+            "option-209": null,
+            "option-210": null,
+            "option-211": null,
+            "option-212": null,
+            "option-213": null,
+            "option-214": null,
+            "option-215": null,
+            "option-216": null,
+            "option-217": null,
+            "option-218": null,
+            "option-219": null,
+            "option-220": null,
+            "option-221": null,
+            "option-222": null,
+            "option-223": null,
+            "option-224": null,
+            "option-225": null,
+            "option-226": null,
+            "option-227": null,
+            "option-228": null,
+            "option-229": null,
+            "option-230": null,
+            "option-231": null,
+            "option-232": null,
+            "option-233": null,
+            "option-234": null,
+            "option-235": null,
+            "option-236": null,
+            "option-237": null,
+            "option-238": null,
+            "option-239": null,
+            "option-240": null,
+            "option-241": null,
+            "option-242": null,
+            "option-243": null,
+            "option-244": null,
+            "option-245": null,
+            "option-246": null,
+            "option-247": null,
+            "option-248": null,
+            "option-249": null,
+            "option-250": null,
+            "option-251": null,
+            "option-252": null,
+            "option-253": null,
+            "option-254": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "score-min",
+    "request": {
+      "state": "Simple sample",
+      "questions": {
+        "rating": {
+          "type": "score",
+          "instructions": "Rate this",
+          "criteria": ["low", "high"]
+        }
+      }
+    }
+  },
+  {
+    "name": "score-max",
+    "request": {
+      "state": "Simple sample",
+      "questions": {
+        "rating": {
+          "type": "score",
+          "instructions": "Rate this",
+          "criteria": [
+            "level-0",
+            "level-1",
+            "level-2",
+            "level-3",
+            "level-4",
+            "level-5",
+            "level-6",
+            "level-7",
+            "level-8",
+            "level-9"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "batch-33",
+    "request": {
+      "state": "The parcel arrived damaged.",
+      "questions": {
+        "q-00": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 0."
+        },
+        "q-01": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 1."
+        },
+        "q-02": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 2."
+        },
+        "q-03": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 3."
+        },
+        "q-04": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 4."
+        },
+        "q-05": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 5."
+        },
+        "q-06": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 6."
+        },
+        "q-07": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 7."
+        },
+        "q-08": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 8."
+        },
+        "q-09": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 9."
+        },
+        "q-10": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 10."
+        },
+        "q-11": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 11."
+        },
+        "q-12": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 12."
+        },
+        "q-13": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 13."
+        },
+        "q-14": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 14."
+        },
+        "q-15": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 15."
+        },
+        "q-16": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 16."
+        },
+        "q-17": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 17."
+        },
+        "q-18": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 18."
+        },
+        "q-19": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 19."
+        },
+        "q-20": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 20."
+        },
+        "q-21": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 21."
+        },
+        "q-22": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 22."
+        },
+        "q-23": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 23."
+        },
+        "q-24": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 24."
+        },
+        "q-25": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 25."
+        },
+        "q-26": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 26."
+        },
+        "q-27": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 27."
+        },
+        "q-28": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 28."
+        },
+        "q-29": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 29."
+        },
+        "q-30": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 30."
+        },
+        "q-31": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 31."
+        },
+        "q-32": {
+          "type": "noul",
+          "instructions": "Is the parcel damaged? Question 32."
+        }
+      }
+    }
+  }
+]
