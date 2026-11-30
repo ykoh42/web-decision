@@ -115,6 +115,45 @@ async function checkPolicy(
   }
 }
 
+test('E4B v1 preserves numeric-looking question and option key order in its response', async () => {
+  const session = createGemma4V1E4BSession(tokenizer, {
+    supportsPrefixReuse: true,
+    async run(_state, questions) {
+      return questions.map(() => [0, 0]);
+    },
+    releaseCachedMemory() {},
+    dispose() {}
+  });
+  try {
+    const result = await session.systemOne({
+      state: '',
+      questions: new Map([
+        [
+          '10',
+          {
+            type: 'choice',
+            instructions: 'Pick',
+            criteria: new Map([
+              ['10', null],
+              ['2', null]
+            ])
+          }
+        ],
+        ['2', {type: 'noul', instructions: 'Check'}]
+      ])
+    });
+    assert.deepEqual(Object.keys(result.answers), ['10', '2']);
+    const answer = result.answers['10'];
+    assert.equal(answer?.type, 'choice');
+    if (answer?.type !== 'choice') throw new Error('Expected choice answer.');
+    assert.deepEqual(Object.keys(answer.probabilities), ['10', '2']);
+    assert.equal(answer.choice, '10');
+    assert.ok(JSON.stringify(result.answers).startsWith('{"10":{"type":"choice","choice":"10","probabilities":{"10":'));
+  } finally {
+    await session.dispose();
+  }
+});
+
 test('E4B v1 infers all question types and uses its own calibration with the default prefix', async () => {
   await checkPolicy(undefined, [3], 1);
 });

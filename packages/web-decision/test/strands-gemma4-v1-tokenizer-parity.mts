@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createGemma4V1E4BSession} from '../src/strands/gemma4-v1-e4b-session.mjs';
 import {packPinnedStrandsGemma4V1Request} from '../src/strands/gemma4-protocol.mjs';
 
 const revision = 'c3c845782095b31d438963ac2afcdfe41b49f757';
@@ -75,7 +76,13 @@ const result = JSON.parse(
     maxBuffer: 16 * 1024 * 1024,
     env: {...process.env, PYTHONPATH: join(upstream, 'src'), PYTHONDONTWRITEBYTECODE: '1'}
   })
-) as {tokenizersVersion: string; rows: {ids: number[]; options: number[]}[]};
+) as {
+  tokenizersVersion: string;
+  rows: {ids: number[]; options: number[]}[];
+  orderedAnswers: Record<string, unknown>;
+  answerKeys: string[];
+  choiceKeys: string[];
+};
 assert.equal(result.rows.length, inputs.length);
 for (const [index, text] of inputs.entries()) {
   const packed = packPinnedStrandsGemma4V1Request(tokenizer, {
@@ -88,12 +95,48 @@ for (const [index, text] of inputs.entries()) {
     `Case ${index}`
   );
 }
+const session = createGemma4V1E4BSession(tokenizer, {
+  supportsPrefixReuse: true,
+  async run(_state, questions) {
+    return questions.map(() => [0, 0]);
+  },
+  releaseCachedMemory() {},
+  dispose() {}
+});
+try {
+  const response = await session.systemOne({
+    state: '',
+    questions: new Map([
+      [
+        '10',
+        {
+          type: 'choice',
+          instructions: 'Pick',
+          criteria: new Map([
+            ['10', null],
+            ['2', null]
+          ])
+        }
+      ],
+      ['2', {type: 'noul', instructions: 'Check'}]
+    ])
+  });
+  assert.deepEqual(Object.keys(response.answers), result.answerKeys);
+  const first = response.answers['10'];
+  assert.equal(first?.type, 'choice');
+  if (first?.type !== 'choice') throw new Error('Expected choice answer.');
+  assert.deepEqual(Object.keys(first.probabilities), result.choiceKeys);
+  assert.deepEqual(response.answers, result.orderedAnswers);
+} finally {
+  await session.dispose();
+}
 console.log(
   JSON.stringify({
     upstream: revision,
     seed: 4729,
     cases: inputs.length,
     mismatches: 0,
-    pythonTokenizers: result.tokenizersVersion
+    pythonTokenizers: result.tokenizersVersion,
+    numericKeyResponseParity: true
   })
 );

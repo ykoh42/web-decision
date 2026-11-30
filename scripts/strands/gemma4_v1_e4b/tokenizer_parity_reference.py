@@ -10,8 +10,9 @@ from strands_decider.prompting import (
     option_token_index,
     render_question,
     render_state,
+    to_answer,
 )
-from strands_decider.schema import ChoiceQuestion
+from strands_decider.schema import ChoiceQuestion, NoulQuestion
 from tokenizers import Tokenizer
 
 
@@ -34,7 +35,21 @@ def run(checkpoint, texts):
                 "options": [len(state) + index for index in options],
             }
         )
-    return {"tokenizersVersion": version("tokenizers"), "rows": rows}
+    first = render_question(
+        ChoiceQuestion(instructions="Pick", criteria={"10": None, "2": None})
+    )
+    second = render_question(NoulQuestion(instructions="Check"))
+    answers = {
+        "10": to_answer(first, [0.5, 0.5]).model_dump(),
+        "2": to_answer(second, [0.5, 0.5]).model_dump(),
+    }
+    return {
+        "tokenizersVersion": version("tokenizers"),
+        "rows": rows,
+        "orderedAnswers": answers,
+        "answerKeys": list(answers),
+        "choiceKeys": list(answers["10"]["probabilities"]),
+    }
 
 
 if __name__ == "__main__":

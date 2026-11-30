@@ -1,5 +1,6 @@
 import {readKananaFloat} from '../kanana/json-float.ts';
 import {WebDecisionError} from '../kev.js';
+import {qwen35OrderedRecord} from './qwen35-protocol.mjs';
 
 export const STRANDS_GEMMA4_MAX_LENGTH = 4096;
 
@@ -628,7 +629,7 @@ export function finishStrandsGemma4Answer(
   if (!Number.isFinite(temperature) || temperature <= 0) throw invalid('Invalid Strands Gemma 4 temperature.');
   const probabilities = softmax(validateLogits(logits, count as number), temperature);
   if (row.type === 'noul') return {type: 'noul', noul: roundPython(probabilities[1] as number)};
-  const probabilityRecord = Object.fromEntries(
+  const probabilityRecord = qwen35OrderedRecord(
     row.options.map((label, index) => [label, roundPython(probabilities[index] as number)])
   );
   if (row.type === 'choice') {
@@ -679,5 +680,5 @@ export function unpackStrandsGemma4Scores(
     names.add(row.name);
     answers.push([row.name, finishStrandsGemma4Answer(row, scoreRows[index] as ArrayLike<number>, config)]);
   }
-  return {model, tokenCount: packed.tokenCount, answers: Object.fromEntries(answers)};
+  return {model, tokenCount: packed.tokenCount, answers: qwen35OrderedRecord(answers)};
 }

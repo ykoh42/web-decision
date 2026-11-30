@@ -2,6 +2,7 @@ import {waitForAbort} from '../assets.js';
 import {validateH2oSignal} from '../h2o/signal.mjs';
 import {WebDecisionError} from '../kev.js';
 import {STRANDS_GEMMA4_E2B_DECISION_CONFIG} from './gemma4-e2b-contract.mjs';
+import {qwen35OrderedRecord} from './qwen35-protocol.mjs';
 import {
   STRANDS_GEMMA4_MAX_LENGTH,
   finishStrandsGemma4Answer,
@@ -134,7 +135,7 @@ export function createGemma4V1Session(
       return {
         model: model.id,
         usage: {input_tokens: inputTokens, output_tokens: answers.length},
-        answers: Object.fromEntries(answers)
+        answers: qwen35OrderedRecord(answers)
       };
     });
     return waitForAbort(() => task, signal);
