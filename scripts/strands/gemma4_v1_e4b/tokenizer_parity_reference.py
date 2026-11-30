@@ -20,7 +20,9 @@ def run(checkpoint, texts):
     rows = []
     for text in texts:
         question = render_question(
-            ChoiceQuestion(instructions=text, criteria={"first": text, "second": "other"})
+            ChoiceQuestion(
+                instructions=text, criteria={"first": text, "second": "other"}
+            )
         )
         state, questions, offsets = fit_window(
             tokenizer, render_state(text), [question.text], 4096
