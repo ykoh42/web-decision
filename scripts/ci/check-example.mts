@@ -49,5 +49,9 @@ assert.ok(
   builtFiles.some((path) => /^assets\/(?:graph|text|kanana-text-model)-[^/]+\.wasm$/u.test(path)),
   'Built example must include a model graph'
 );
+assert.ok(
+  !builtFiles.some((path) => /(^|\/)params_shard_\d+(?:-[^/]+)?\.bin$/u.test(path)),
+  'The example must fetch model weight shards at runtime'
+);
 console.log(`Example has an installed ${copy.name}@${copy.version} package with resolvable dependencies.`);
 console.log(`Example build has ${builtFiles.length} files, including its model graphs.`);
