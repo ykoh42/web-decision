@@ -7,6 +7,7 @@ import {archiveIdentity, cleanSourceCommit, sha256} from '../../scripts/release/
 import {verifyArchiveInstall} from '../../scripts/release/verify-release-evidence.ts';
 import {routeGemmaExactArchive, verifyGemmaArchiveResources} from './gemma-v2-exact-archive-page.mjs';
 import {readE4BV1Inventory} from './gemma-v1-e4b-local-checkpoints.mjs';
+import {fetchE4BBounded} from './gemma-v1-e4b-bounded-fetch.mjs';
 import {remoteCheckpointTarget, verifyRemoteObservation, type RemoteTarget} from './gemma-v1-e4b-remote-evidence.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -29,24 +30,7 @@ async function fetchTarget(page: Page, target: RemoteTarget) {
     },
     {timeout: 10 * 60_000}
   );
-  const observedPromise = page.evaluate(async (input) => {
-    const headers = input.range
-      ? {Range: `bytes=${input.range.offset}-${input.range.offset + input.bytes - 1}`}
-      : undefined;
-    const response = await fetch(input.url, {...(headers ? {headers} : {}), cache: 'no-store', credentials: 'omit'});
-    const bytes = await response.arrayBuffer();
-    const hash = await crypto.subtle.digest('SHA-256', bytes);
-    return {
-      role: input.role,
-      requestedUrl: input.url,
-      finalHost: new URL(response.url).hostname,
-      status: response.status,
-      bytes: bytes.byteLength,
-      sha256: [...new Uint8Array(hash)].map((value) => value.toString(16).padStart(2, '0')).join(''),
-      contentRange: response.headers.get('content-range'),
-      contentLength: response.headers.get('content-length')
-    };
-  }, target);
+  const observedPromise = page.evaluate(fetchE4BBounded, target);
   const [observed, actualResponse] = await Promise.all([observedPromise, responsePromise]);
   expect(actualResponse.fromServiceWorker()).toBe(false);
   expect(new URL(actualResponse.url()).hostname).toBe(observed.finalHost);
