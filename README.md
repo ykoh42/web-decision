@@ -2,6 +2,12 @@
 
 Run curated decision models in the browser with pinned TVM WebGPU assets.
 
+Install the package:
+
+```sh
+npm install web-decision
+```
+
 Load a model by its ID. Use `listModels()` to see the curated models supported by your installed version.
 
 ```ts
@@ -19,12 +25,13 @@ try {
       }
     }
   });
-  console.log(result.answers.team?.choice);
+  const answer = result.answers.team;
+  if (answer?.type === 'choice') console.log(answer.choice);
 } finally {
   await model.dispose();
 }
 ```
 
-`listModels()` and `describeModel(id)` expose the curated catalog. Assets are pinned and cached for offline reuse; caller-supplied model URLs are not accepted.
+`listModels()` and `describeModel(id)` expose the curated catalog. Model assets are pinned and can be cached for offline reuse; caller-supplied model URLs are not accepted.
 
 See the [basic example](examples/basic/README.md), [package guide](packages/web-decision/README.md), and [release procedure](.github/RELEASING.md).

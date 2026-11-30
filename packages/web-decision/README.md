@@ -2,6 +2,10 @@
 
 `web-decision` runs curated decision models locally in the browser with TVM WebGPU. A model ID selects a pinned model and its verified assets. Applications cannot register an arbitrary model or asset URL.
 
+```sh
+npm install web-decision
+```
+
 | Model                          | ID                                   |
 | ------------------------------ | ------------------------------------ |
 | Kanana 2 V Decide 3B           | `kanana-2-v-decide-3b-2611`          |
@@ -33,7 +37,8 @@ try {
       }
     }
   });
-  console.log(result.answers.team?.choice);
+  const answer = result.answers.team;
+  if (answer?.type === 'choice') console.log(answer.choice);
 } finally {
   await kanana.dispose();
 }
@@ -53,11 +58,11 @@ Mapika loads the text runner first. It fetches embedding ranges and image assets
 
 To prepare Mapika for offline use, call `await model.prepareOffline({signal, onProgress})` while online. Both options are optional. A complete model cache uses about 4.5 GB of browser storage. Check `model.cacheStatus` for `'complete'`, then pass `offline: true` when loading the model offline.
 
-Strands Gemma 4 v1 accepts text state and keyed `choice`, `noul`, and `score` questions. Its pinned serving default is 4,096 tokens per question, including state tokens. Set `maxLength` to request a different context length up to the base model's 131,072-position capacity. The actual accepted length depends on the device. `maxBatch`, `maxBatchTokens`, and `usePrefixCache` control prefix reuse and input usage. Both models bundle native TVM graphs and verify pinned weight ranges before use. E4B also fetches its tokenizer from the pinned model repository. A complete E4B offline cache uses about 16.5 GB of browser storage. See the packaged [E2B license](./STRANDS-GEMMA4-V1-LICENSE.md), [E2B notice](./STRANDS-GEMMA4-V1-NOTICE), [E4B license](./STRANDS-GEMMA4-V1-E4B-LICENSE.md), and [E4B notice](./STRANDS-GEMMA4-V1-E4B-NOTICE).
+Strands Gemma 4 v1 accepts text or structured state and keyed `choice`, `noul`, and `score` questions. Its pinned serving default is 4,096 tokens per question, including state tokens. Set `maxLength` when loading the model to request a different context length up to the base model's 131,072-position capacity. The actual accepted length depends on the device. `maxBatch` and `maxBatchTokens` control question grouping; `usePrefixCache` controls state reuse. Both models bundle native TVM graphs and verify pinned weight ranges before use. E4B also fetches its tokenizer from the pinned model repository. A complete E4B offline cache uses about 16.5 GB of browser storage. See the packaged [E2B license](./STRANDS-GEMMA4-V1-LICENSE.md), [E2B notice](./STRANDS-GEMMA4-V1-NOTICE), [E4B license](./STRANDS-GEMMA4-V1-E4B-LICENSE.md), and [E4B notice](./STRANDS-GEMMA4-V1-E4B-NOTICE).
 
 Strands Gemma 4 v2 accepts keyed `choice`, `noul`, and `score` questions and base64 images. Use a `Map` to preserve the order of numeric-looking keys. Use `bigint` for exact large integers in structured content and `kananaFloat(2)` to render the float `2.0`. The default is 32,768 input tokens per question, counting state, image, and question tokens. Set `maxLength` at load time or for an individual `systemOne()` call. Questions run sequentially; the Python backend's batch-size and batch-token controls are not available in the browser API. Actual capacity depends on the GPU and its buffer limits. The E2B and E4B source checkpoints contain about 10.25 GB and 15.99 GB of weights respectively. See the packaged [license](./STRANDS-GEMMA4-V2-LICENSE), [E2B notice](./STRANDS-GEMMA4-V2-NOTICE), and [E4B notice](./STRANDS-GEMMA4-E4B-V2-NOTICE) for attribution.
 
-Call `prepareOffline()` while online to verify the model cache and repair missing or corrupt weight ranges. Rechecking an existing cache can read about 9.6 GB for E2B or 15.4 GB for E4B and may take time. `isOfflineReady()` checks pinned static assets and weight presence without rehashing every weight range; individual ranges are still verified before use. Cached data can be evicted or corrupted after either check. An offline session never fetches missing or corrupt assets.
+For Strands Gemma 4 v2, call `prepareOffline()` while online to verify the model cache and repair missing or corrupt weight ranges. Rechecking an existing cache can read about 9.6 GB for E2B or 15.4 GB for E4B and may take time. `isOfflineReady()` checks pinned static assets and weight presence without rehashing every weight range; individual ranges are still verified before use. Cached data can be evicted or corrupted after either check. An offline session never fetches missing or corrupt assets.
 
 ## Kanana model terms
 
