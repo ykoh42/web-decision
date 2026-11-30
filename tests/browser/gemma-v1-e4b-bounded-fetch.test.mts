@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash, webcrypto} from 'node:crypto';
 import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
 import {fetchE4BBounded} from './gemma-v1-e4b-bounded-fetch.mjs';
 import type {RemoteTarget} from './gemma-v1-e4b-remote-evidence.mjs';
 
@@ -65,6 +66,21 @@ test('reads and hashes a valid response only up to its pinned length', async () 
     assert.equal(result.sha256, target.sha256);
     assert.equal(result.bytes, 4);
   });
+});
+
+test('the serialized browser function has no external closure dependencies', async () => {
+  const fake = fakeResponse(206, {'content-range': 'bytes 0-3/16', 'content-length': '4'}, [bytes]);
+  const serialized = runInNewContext(`(${fetchE4BBounded.toString()})`, {
+    fetch: async () => fake.response,
+    crypto: webcrypto,
+    Uint8Array,
+    Number,
+    Error,
+    URL
+  }) as typeof fetchE4BBounded;
+  const result = await serialized(target);
+  assert.equal(result.sha256, target.sha256);
+  assert.equal(result.bytes, 4);
 });
 
 test('cancels an ignored range before reading a possible whole checkpoint', async () => {
