@@ -938,12 +938,7 @@ function noulPrototypeCorrection(
   return terms[1]! - terms[0]!;
 }
 
-function answerNoul(
-  context: AnswerContext,
-  question: EncodedQuestion,
-  answer: Float32Array,
-  scorer: PrototypeScorer
-): NoulAnswer {
+function answerNoul(context: AnswerContext, answer: Float32Array, scorer: PrototypeScorer): NoulAnswer {
   const model = context.model;
   let logit = dotProduct(model.w('h.noul.weight'), answer) + model.w('h.noul.bias')[0]!;
   const zeroShot = logit / model.meta.temp[1]!;
@@ -1021,7 +1016,7 @@ function answerQuestion(
   const scorer = createPrototypeScorer(context, proto, answer);
   if (question.type === 'choice' || question.type === 'score')
     return answerChoiceOrScore(context, question, answer, scorer);
-  if (question.type === 'noul') return answerNoul(context, question, answer, scorer);
+  if (question.type === 'noul') return answerNoul(context, answer, scorer);
   return answerSpan(context, question);
 }
 

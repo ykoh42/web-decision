@@ -31,15 +31,11 @@ const questionKeys = new Set(['instructions', 'options']);
 const decisionKeys = new Set(['signal']);
 const knownUnsupported = ['type', 'criteria', 'image', 'images', 'audio', 'video'];
 
-function checkOwnField(value: object, key: PropertyKey, allowed: Set<string>): void {
-  if (typeof key !== 'string' || !allowed.has(key)) fail();
-}
-
 function checkFields(value: unknown, allowed: Set<string>): asserts value is object {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail();
   const ownKeys = Reflect.ownKeys(value);
   if (ownKeys.length > allowed.size) fail();
-  for (const key of ownKeys) checkOwnField(value, key, allowed);
+  for (const key of ownKeys) if (typeof key !== 'string' || !allowed.has(key)) fail();
   // Include enumerable inherited properties and known unsupported inherited
   // properties, while allowing ordinary and cross-realm object prototypes.
   for (const key in value) if (!allowed.has(key)) fail();

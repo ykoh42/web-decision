@@ -652,9 +652,7 @@ export function finishStrandsGemma4Answer(
     };
   }
   const expected = probabilities.reduce((sum, probability, index) => sum + index * probability, 0);
-  const legend = Object.fromEntries(
-    row.options.map((label, index) => [String(index), row.descriptions![index] as string])
-  );
+  const legend = Object.fromEntries(row.options.map((_, index) => [String(index), row.descriptions![index] as string]));
   return {
     type: 'score',
     score: roundPython(expected),

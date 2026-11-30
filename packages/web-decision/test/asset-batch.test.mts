@@ -79,7 +79,7 @@ test('caller cancellation propagates its exact reason and cleans up the listener
   const task = readAssetBatch(
     ['one'],
     (_name, internal) =>
-      new Promise((resolve, reject) => {
+      new Promise((_, reject) => {
         internal.addEventListener('abort', () => reject(internal.reason));
         started.resolve();
       }),
