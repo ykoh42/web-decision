@@ -12,6 +12,15 @@ import {a640LongIdentity} from './strands-gemma4-v2-a640-long-policy.mts';
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+function assertAnswerProbabilities(answer: Record<string, unknown>) {
+  const probabilities = record(answer.probabilities, 'Missing answer probabilities');
+  for (const value of [...Object.values(probabilities), answer.confidence])
+    assert.ok(
+      typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1,
+      'Invalid probability or confidence'
+    );
+}
+
 function compareShape(actual: unknown, expected: unknown, differences: number[]) {
   if (typeof expected === 'number') {
     assert.ok(typeof actual === 'number' && Number.isFinite(actual) && Number.isFinite(expected));
@@ -36,6 +45,7 @@ export function verifyOnlineShort(online: Record<string, unknown>, cpu: Buffer) 
   const answers = record(actual.answers, 'Missing online answers');
   assert.deepEqual(Object.keys(answers), [reference.questionName]);
   const differences: number[] = [];
+  assertAnswerProbabilities(record(answers[reference.questionName], 'Missing online answer'));
   compareShape(answers[reference.questionName], reference.result, differences);
   return {requestSha256: reference.requestSha256, maxDelta: Math.max(0, ...differences)};
 }
@@ -55,6 +65,7 @@ export function assertA640LongReference(data: Record<string, unknown>, cpu: Buff
   const reference = record(expected.result, 'Missing CPU reference answer');
   assert.equal(answer.type, 'choice');
   assert.equal(answer.choice, reference.choice);
+  assertAnswerProbabilities(answer);
   const differences: number[] = [];
   compareShape(answer, reference, differences);
   const fixture = record(JSON.parse(cpu.toString('utf8')), 'Missing CPU fixture');

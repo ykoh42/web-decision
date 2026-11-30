@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-import {dirname, join, resolve} from 'node:path';
+import {basename, dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import artifactLock from '../../packages/web-decision/src/catalog/artifacts.lock.json' with {type: 'json'};
 import type {ModelArtifactLock} from '../../packages/web-decision/src/catalog/types.generated.js';
@@ -282,23 +282,26 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       source && producerManifest && checkpoint,
       'a640 split source, producer manifest, and checkpoint are required.'
     );
-    assert.equal(
-      reportPath,
-      join(dirname(reportPath), 'playwright.json'),
-      'Expected the original corpus Playwright report.'
+    assert.equal(basename(resolve(reportPath)), 'playwright.json', 'Expected the original corpus Playwright report.');
+    const output = execFileSync(
+      process.execPath,
+      [
+        '--import',
+        import.meta.resolve('tsx'),
+        fileURLToPath(new URL('./strands-gemma4-v2-a640-persistent-evidence.mts', import.meta.url)),
+        source,
+        archivePath,
+        installedPackagePath,
+        goldenPath,
+        buildEvidencePath,
+        producerManifest,
+        prefix!,
+        dirname(resolve(reportPath)),
+        checkpoint
+      ],
+      {env: process.env, encoding: 'utf8'}
     );
-    const {verifyA640PersistentEvidence} = await import('./strands-gemma4-v2-a640-persistent-evidence.mts');
-    evidence = await verifyA640PersistentEvidence({
-      source,
-      archive: archivePath,
-      installed: installedPackagePath,
-      golden: goldenPath,
-      nativeEvidence: buildEvidencePath,
-      producerManifest,
-      longDirectory: prefix!,
-      corpusDirectory: dirname(reportPath),
-      checkpoint
-    });
+    evidence = JSON.parse(output);
   } else if (mode === '--split') {
     const env = {
       ...process.env,

@@ -17,6 +17,29 @@ test('pinned Python 32K result and synthetic public output retain their own mode
   };
   assert.equal(original.model, 'strands-e2b-v2');
   assert.equal(assertA640LongReference(data, cpu).maxDelta, 0);
+  for (const value of [0, 1]) {
+    const answer = {
+      ...original.answers.q,
+      probabilities: {...original.answers.q.probabilities, yes: value},
+      confidence: value
+    };
+    assert.doesNotThrow(() => assertA640LongReference({...data, actual: {...data.actual, answers: {q: answer}}}, cpu));
+  }
+  for (const value of [-0.1, 1.1]) {
+    const answer = {...original.answers.q, probabilities: {...original.answers.q.probabilities, yes: value}};
+    assert.throws(
+      () => assertA640LongReference({...data, actual: {...data.actual, answers: {q: answer}}}, cpu),
+      /Invalid probability or confidence/
+    );
+  }
+  assert.throws(
+    () =>
+      assertA640LongReference(
+        {...data, actual: {...data.actual, answers: {q: {...original.answers.q, confidence: 1.2}}}},
+        cpu
+      ),
+    /Invalid probability or confidence/
+  );
   assert.throws(() => assertA640LongReference({...data, reference: {...original, model: data.modelId}}, cpu));
   assert.throws(() => assertA640LongReference({...data, requestSha256: '0'.repeat(64)}, cpu));
   assert.throws(() =>
@@ -32,5 +55,14 @@ test('pinned Python 32K result and synthetic public output retain their own mode
     }
   };
   assert.equal(verifyOnlineShort(online, cpu).maxDelta, 0);
+  const shortAnswer = short.result as {probabilities: Record<string, number>; confidence: number};
+  assert.throws(
+    () =>
+      verifyOnlineShort(
+        {...online, short: {...online.short, answers: {[short.questionName]: {...shortAnswer, confidence: -0.1}}}},
+        cpu
+      ),
+    /Invalid probability or confidence/
+  );
   assert.throws(() => verifyOnlineShort({...online, shortRequestSha256: '0'.repeat(64)}, cpu));
 });
