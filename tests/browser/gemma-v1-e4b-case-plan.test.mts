@@ -18,6 +18,20 @@ test('plans all 33 questions as separate, ordered and resumable requests', () =>
   assert.throws(() => e4bCasePlan(fixtures, ['choice-min'], 0, 1));
 });
 
+test('executes the unchanged 33-question fixture as one separately identified request', () => {
+  const units = e4bCasePlan(fixtures, ['batch-33'], undefined, undefined, 'whole');
+  assert.equal(units.length, 1);
+  assert.equal(units[0]!.id, 'batch-33-whole');
+  assert.equal(Object.keys(units[0]!.request.questions).length, 33);
+  assert.equal(units[0]!.selection, undefined);
+  assert.deepEqual(units[0]!.expectedUsage, {input_tokens: 2330, output_tokens: 33});
+  assert.throws(() => e4bCasePlan(fixtures, ['batch-33'], 0, 2, 'whole'));
+  const altered = structuredClone(fixtures);
+  const batch = altered.find((item) => item.name === 'batch-33')!;
+  delete batch.request.questions['q-00'];
+  assert.throws(() => e4bCasePlan(altered, ['batch-33'], undefined, undefined, 'whole'));
+});
+
 test('constructs the original tokenizer-derived 4096/4097 boundaries', () => {
   const [inside, outside, extended] = e4bCasePlan(fixtures, ['context-4096', 'context-4097', 'context-4097-extended']);
   assert.equal((inside!.request.state as string).length, ' token'.length * 4025);

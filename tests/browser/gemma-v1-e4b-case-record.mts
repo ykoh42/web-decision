@@ -52,6 +52,7 @@ export function assertCompletedE4BCase(value: unknown, identity: CaseIdentity, u
     assert.deepEqual(Object.keys(record.outcome.result.answers), Object.keys(unit.request.questions));
     if (unit.tokenCount)
       assert.deepEqual(record.outcome.result.usage, {input_tokens: unit.tokenCount, output_tokens: 1});
+    if (unit.expectedUsage) assert.deepEqual(record.outcome.result.usage, unit.expectedUsage);
     assert.equal(record.comparison.status, unit.tokenCount ? 'boundary-not-numeric' : 'measured-not-release-approved');
   }
   return record;

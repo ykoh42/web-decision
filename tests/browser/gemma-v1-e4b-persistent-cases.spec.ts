@@ -169,6 +169,7 @@ async function runUnits({
         expect(outcome.result.model).toBe(modelId);
         expect(Object.keys(outcome.result.answers)).toEqual(Object.keys(unit.request.questions));
         if (unit.tokenCount) expect(outcome.result.usage).toEqual({input_tokens: unit.tokenCount, output_tokens: 1});
+        if (unit.expectedUsage) expect(outcome.result.usage).toEqual(unit.expectedUsage);
       } else {
         expect(unit.expected).toBe('context-overflow');
         expect(outcome.code).toBe('INVALID_INPUT');
@@ -184,6 +185,7 @@ async function runUnits({
       expect(errors).toEqual([]);
       expect(offlineRequests).toEqual([]);
       watchdog.assertHealthy();
+      expect(cleanSourceCommit(root)).toBe(identities[index]!.sourceCommit);
       const record: CaseRecord & {hardware: unknown; adapter: unknown; elapsedMs: number} = {
         status: 'completed-case-unit',
         releaseApproved: false,
@@ -249,11 +251,14 @@ test('journals selected E4B v1 offline requests and resumes completed units', as
   const names = required('WEB_DECISION_E4BV1_CASES')
     .split(',')
     .map((name) => name.trim());
+  const batchMode = process.env.WEB_DECISION_E4BV1_BATCH_MODE ?? 'split';
+  if (batchMode !== 'split' && batchMode !== 'whole') throw new Error('Invalid E4B batch mode.');
   const units = e4bCasePlan(
     fixtures,
     names,
     optionalIndex('WEB_DECISION_E4BV1_CASE_FROM'),
-    optionalIndex('WEB_DECISION_E4BV1_CASE_TO')
+    optionalIndex('WEB_DECISION_E4BV1_CASE_TO'),
+    batchMode
   );
   const maxLengths = new Set(units.map((unit) => unit.maxLength ?? 4096));
   if (maxLengths.size !== 1) throw new Error('Run different context windows in separate processes.');
@@ -356,7 +361,11 @@ test('journals selected E4B v1 offline requests and resumes completed units', as
       seedSha256: seed.sha256,
       modelId,
       selectedCases: names,
-      execution: 'Each batch-33 question is a separate request; no whole-batch execution is claimed.',
+      execution: !names.includes('batch-33')
+        ? 'No batch-33 request included.'
+        : batchMode === 'whole'
+          ? 'The batch-33 fixture is executed in one original request.'
+          : 'Each batch-33 question is a separate request; no whole-batch execution is claimed.',
       completed
     };
     await writeFile(summaryPath, JSON.stringify(summary, null, 2) + '\n', {flag: 'wx'});

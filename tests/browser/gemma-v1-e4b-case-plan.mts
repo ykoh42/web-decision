@@ -11,6 +11,7 @@ export type CaseUnit = Readonly<{
   expected: 'result' | 'context-overflow';
   maxLength?: number;
   tokenCount?: number;
+  expectedUsage?: Readonly<{input_tokens: number; output_tokens: number}>;
 }>;
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -35,7 +36,12 @@ function boundary(name: string): CaseUnit | undefined {
   };
 }
 
-function fixtureUnits(fixture: CaseFixture, from: number | undefined, to: number | undefined): CaseUnit[] {
+function fixtureUnits(
+  fixture: CaseFixture,
+  from: number | undefined,
+  to: number | undefined,
+  batchMode: 'split' | 'whole'
+): CaseUnit[] {
   const names = Object.keys(fixture.request.questions);
   assert.ok(names.length > 0, 'Fixture has no questions.');
   if (fixture.name !== 'batch-33') {
@@ -48,6 +54,22 @@ function fixtureUnits(fixture: CaseFixture, from: number | undefined, to: number
         request: fixture.request,
         requestSha256: digest(fixture.request),
         expected: 'result'
+      }
+    ];
+  }
+  if (batchMode === 'whole') {
+    assert.equal(from, undefined, 'Whole batch does not support question slicing.');
+    assert.equal(to, undefined, 'Whole batch does not support question slicing.');
+    const requestSha256 = digest(fixture.request);
+    assert.equal(requestSha256, 'e7a7dc30477fba2057eb71ccb5698e503c086e81df05ebbbe7aa1ebbc442f8e5');
+    return [
+      {
+        id: 'batch-33-whole',
+        caseName: fixture.name,
+        request: fixture.request,
+        requestSha256,
+        expected: 'result',
+        expectedUsage: {input_tokens: 2330, output_tokens: 33}
       }
     ];
   }
@@ -70,7 +92,14 @@ function fixtureUnits(fixture: CaseFixture, from: number | undefined, to: number
 }
 
 /** Split the 33-question fixture into independently journaled one-question requests. */
-export function e4bCasePlan(fixtures: readonly CaseFixture[], names: readonly string[], from?: number, to?: number) {
+export function e4bCasePlan(
+  fixtures: readonly CaseFixture[],
+  names: readonly string[],
+  from?: number,
+  to?: number,
+  batchMode: 'split' | 'whole' = 'split'
+) {
+  assert.ok(batchMode === 'split' || batchMode === 'whole', 'Invalid batch mode.');
   assert.ok(names.length > 0 && new Set(names).size === names.length, 'Specify distinct E4B cases.');
   if (from !== undefined || to !== undefined) assert.deepEqual(names, ['batch-33']);
   const index = new Map(fixtures.map((item) => [item.name, item]));
@@ -80,6 +109,6 @@ export function e4bCasePlan(fixtures: readonly CaseFixture[], names: readonly st
     if (edge) return [edge];
     const fixture = index.get(name);
     assert.ok(fixture, `Unknown E4B case: ${name}`);
-    return fixtureUnits(fixture, from, to);
+    return fixtureUnits(fixture, from, to, batchMode);
   });
 }
