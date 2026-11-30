@@ -25,7 +25,7 @@ export interface Gemma4V2RunnerDependencies {
   readonly readout: Uint8Array;
   /** The pinned graph returns normalized BF16 features and exports a host readout kernel. */
   readonly hostReadout?: boolean;
-  /** Bind a development graph to its separately verified model contract. */
+  /** Bind a graph to its separately verified model contract. */
   readonly bindings?: Bindings;
   readonly localFrequency: Float32Array;
   readonly globalFrequency: Float32Array;
@@ -57,7 +57,7 @@ function requiredSplitFunctions(
   const base = [graph.unpack, graph.tail, graph.slice, graph.concat];
   const query = graph.query;
   if (!query) {
-    if (profile !== gemma4V2E2B) throw new Error('The development Gemma 4 graph requires query tiling.');
+    if (profile !== gemma4V2E2B) throw new Error('This Gemma 4 graph requires query tiling.');
     return [...base, graph.attention];
   }
   const functions = [...base, query.weights, query.chunk, query.rope];
@@ -442,8 +442,7 @@ export async function createGemma4V2Runner(deps: Gemma4V2RunnerDependencies): Pr
     throw new Error('Gemma 4 source and graph profiles differ.');
   if (profile !== gemma4V2E2B && deps.source.inventorySha256 !== bindings.sourceInventorySha256)
     throw new Error('Gemma 4 source and graph inventory pins differ.');
-  if (profile !== gemma4V2E2B && !deps.splitExecution)
-    throw new Error('The development Gemma 4 graph requires query tiling.');
+  if (profile !== gemma4V2E2B && !deps.splitExecution) throw new Error('This Gemma 4 graph requires query tiling.');
   if (
     deps.localFrequency.length !== 128 ||
     deps.globalFrequency.length !== 256 ||

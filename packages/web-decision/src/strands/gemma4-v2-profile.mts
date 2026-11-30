@@ -27,7 +27,7 @@ export const gemma4V2E2B = Object.freeze({
   maxIntermediateWidth: 12288
 }) satisfies Gemma4V2Profile;
 
-/** Development profile. Source weights and runtime evidence are required before publication. */
+/** Width and layer schedule for the pinned E4B model. */
 export const gemma4V2E4B = Object.freeze({
   repository: 'StrandsAgents/strands-decider-E4B-gemma4-v2-2611',
   revision: '1717bca732ba4ef8c8c531fbc9875fafaf858811',

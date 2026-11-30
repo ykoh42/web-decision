@@ -1,7 +1,7 @@
 import type {AssetFileMetadata} from '../assets.js';
 import {WebDecisionError} from '../kev.js';
 
-// Internal candidate pins. Public catalog registration remains a separate release gate.
+// The model loader verifies these pinned assets before use.
 export const E4B_V1_STATIC = {
   graph: {bytes: 5927120, sha256: '22d0508a753e3d55f1d5b307aa99bacd6f262a0d3adfd46785ddb900f6a14749'},
   bindings: {bytes: 1076661, sha256: '0aaeaef6044e4e3e005396bfd5907bbf010f203a61d93c6cbedd4add3c1c2adf'},
@@ -15,7 +15,7 @@ export type E4BV1StaticRole = keyof typeof E4B_V1_STATIC;
 export type E4BV1StaticAsset = Readonly<{base: URL; name: string; metadata: AssetFileMetadata}>;
 export type E4BV1StaticAssets = Readonly<Record<E4BV1StaticRole, E4BV1StaticAsset>>;
 
-/** Reject missing or changed candidate artifacts before loading or offline preparation. */
+/** Reject missing or changed artifacts before loading or offline preparation. */
 export function validateE4BV1StaticAssets(value: E4BV1StaticAssets): E4BV1StaticAssets {
   const roles = Object.keys(E4B_V1_STATIC) as E4BV1StaticRole[];
   if (!value || typeof value !== 'object' || Object.keys(value).length !== roles.length)

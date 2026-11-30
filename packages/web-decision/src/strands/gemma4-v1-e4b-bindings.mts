@@ -1,4 +1,4 @@
-// Internal candidate: binding descriptions must be pinned with their exact graph before use.
+// Binding descriptions must be pinned with their exact graph before use.
 import {sha256} from '../assets.js';
 import {WebDecisionError} from '../kev.js';
 

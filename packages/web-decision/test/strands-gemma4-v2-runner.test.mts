@@ -436,7 +436,9 @@ test('E4B runtime rejects shape drift and source or graph mismatches', async () 
     bindings,
     source: {...fake.deps.source, profile, inventorySha256: fixtureDigest(source)}
   };
-  await assert.rejects(createGemma4V2Runner(matching as never), /requires query tiling/);
+  await assert.rejects(createGemma4V2Runner(matching as never), {
+    message: 'This Gemma 4 graph requires query tiling.'
+  });
   await assert.rejects(
     createGemma4V2Runner({...matching, source: {...matching.source, inventorySha256: '0'.repeat(64)}} as never),
     /inventory pins differ/

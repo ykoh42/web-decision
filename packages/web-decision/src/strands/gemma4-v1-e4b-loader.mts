@@ -78,7 +78,7 @@ async function openSourceForLoad(
   }
 }
 
-/** Internal pinned loader; the candidate is not registered in the public catalog. */
+/** Load the pinned E4B model and its runtime resources. */
 export async function loadE4BV1Model(options: E4BV1LoaderOptions, dependencies: Dependencies) {
   if (
     !options ||

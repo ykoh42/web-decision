@@ -34,7 +34,7 @@ function assets(): E4BV1StaticAssets {
   ) as E4BV1StaticAssets;
 }
 
-test('all seven candidate static assets are required and copied before use', () => {
+test('all seven pinned static assets are required and copied before use', () => {
   const input = assets(),
     pinned = validateE4BV1StaticAssets(input);
   for (const role of Object.keys(names) as E4BV1StaticRole[]) {
@@ -133,7 +133,7 @@ test('fixed ID adapter uses the shared named browser cache by default', async ()
 });
 
 test(
-  'actual candidate binding bundle and loader connect every static pin and three original sources',
+  'actual binding bundle and loader connect every static pin and three original sources',
   {
     skip:
       !process.env.E4B_PRIVATE_ASSETS ||

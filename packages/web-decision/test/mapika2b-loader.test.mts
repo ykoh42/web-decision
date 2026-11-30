@@ -21,3 +21,17 @@ test('Mapika preserves cancellation when loading is already aborted', async () =
   controller.abort(reason);
   await assert.rejects(loadMapika2bCandidate({artifacts, signal: controller.signal}), (error) => error === reason);
 });
+
+test('Mapika reports model load failures without calling the released model a candidate', async () => {
+  const failure = new Error('artifact read failed');
+  const options = {
+    get artifacts(): typeof artifacts {
+      throw failure;
+    }
+  };
+  await assert.rejects(loadMapika2bCandidate(options), {
+    code: 'MODEL_LOAD_FAILED',
+    message: 'Could not load the Mapika 2B v12 model.',
+    cause: failure
+  });
+});

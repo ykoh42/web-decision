@@ -14,7 +14,7 @@ type Session = Readonly<{
 }>;
 type Options = Omit<E4BV1LoaderOptions, 'cache'> & {cache?: boolean};
 
-/** Candidate adapter: public catalog registration is intentionally separate. */
+/** Adapt the pinned E4B runtime to the public model interface. */
 export function createE4BV1Adapter<S extends Session>(
   loadRuntime: (options: E4BV1LoaderOptions) => Promise<S>,
   openCache = openAssetCache

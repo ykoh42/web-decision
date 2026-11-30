@@ -218,7 +218,7 @@ async function initText(
   }
 }
 
-/** Internal QA entry point for the compiled Mapika v12 candidate. */
+/** Load the pinned Mapika v12 model. */
 export async function loadMapika2bCandidate(options: Mapika2bCandidateOptions) {
   let source: Mapika2bSource | undefined;
   let text: Awaited<ReturnType<typeof initText>> | undefined;
@@ -276,6 +276,6 @@ export async function loadMapika2bCandidate(options: Mapika2bCandidateOptions) {
     source?.dispose();
     options.signal?.throwIfAborted();
     if (cause instanceof WebDecisionError) throw cause;
-    throw new WebDecisionError('MODEL_LOAD_FAILED', 'Could not load the Mapika 2B v12 candidate.', {cause});
+    throw new WebDecisionError('MODEL_LOAD_FAILED', 'Could not load the Mapika 2B v12 model.', {cause});
   }
 }
