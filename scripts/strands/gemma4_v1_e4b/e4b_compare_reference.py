@@ -40,6 +40,44 @@ def probability(value, context):
     return value
 
 
+def distribution_differences(original, actual, context):
+    expected_probs = original.get("probabilities")
+    actual_probs = actual.get("probabilities")
+    if not isinstance(expected_probs, dict) or not isinstance(actual_probs, dict):
+        raise ValueError(f"Missing option probabilities at {context}")
+    if not expected_probs or set(expected_probs) != set(actual_probs):
+        raise ValueError(f"Option labels differ at {context}")
+    return {
+        label: abs(
+            probability(expected_probs[label], context)
+            - probability(actual_probs[label], context)
+        )
+        for label in expected_probs
+    }
+
+
+def choice_differences(original, actual, labels, context):
+    expected, observed = original.get("choice"), actual.get("choice")
+    if expected not in labels or observed not in labels:
+        raise ValueError(f"Unknown chosen label at {context}")
+    return {
+        "originalChoice": expected,
+        "browserChoice": observed,
+        "choiceChanged": expected != observed,
+    }
+
+
+def score_differences(original, actual, context):
+    if original.get("legend") != actual.get("legend"):
+        raise ValueError(f"Score legend differs at {context}")
+    return {
+        "scoreDifference": abs(
+            finite(original.get("score"), context)
+            - finite(actual.get("score"), context)
+        )
+    }
+
+
 def differences(original, actual, context):
     if not isinstance(original, dict) or not isinstance(actual, dict):
         raise ValueError(f"Expected answer object at {context}")
@@ -52,41 +90,16 @@ def differences(original, actual, context):
         observed = probability(actual.get("noul"), context + ".browser.noul")
         result["probabilityDifferences"] = {"true": abs(expected - observed)}
         return result
-    expected_probs, actual_probs = (
-        original.get("probabilities"),
-        actual.get("probabilities"),
-    )
-    if not isinstance(expected_probs, dict) or not isinstance(actual_probs, dict):
-        raise ValueError(f"Missing option probabilities at {context}")
-    if not expected_probs or set(expected_probs) != set(actual_probs):
-        raise ValueError(f"Option labels differ at {context}")
-    result["probabilityDifferences"] = {
-        label: abs(
-            probability(expected_probs[label], context)
-            - probability(actual_probs[label], context)
-        )
-        for label in expected_probs
-    }
+    probabilities = distribution_differences(original, actual, context)
+    result["probabilityDifferences"] = probabilities
     result["confidenceDifference"] = abs(
         probability(original.get("confidence"), context)
         - probability(actual.get("confidence"), context)
     )
     if kind == "choice":
-        if (
-            original.get("choice") not in expected_probs
-            or actual.get("choice") not in actual_probs
-        ):
-            raise ValueError(f"Unknown chosen label at {context}")
-        result["originalChoice"] = original["choice"]
-        result["browserChoice"] = actual["choice"]
-        result["choiceChanged"] = original["choice"] != actual["choice"]
+        result.update(choice_differences(original, actual, probabilities, context))
     else:
-        if original.get("legend") != actual.get("legend"):
-            raise ValueError(f"Score legend differs at {context}")
-        result["scoreDifference"] = abs(
-            finite(original.get("score"), context)
-            - finite(actual.get("score"), context)
-        )
+        result.update(score_differences(original, actual, context))
     return result
 
 
@@ -117,36 +130,28 @@ def verify_reference(reference, request_bytes):
             raise ValueError(f"Reference asset hash differs: {name}")
 
 
-def measure(request_bytes, references, capture):
-    fixtures = index_cases(json.loads(request_bytes), "fixture")
-    actual = index_cases(capture["cases"], "browser")
-    results = []
-    seen = set()
-    for reference in references:
-        verify_reference(reference, request_bytes)
-        for row in reference["rows"]:
-            case_name, name = row["case"], row["name"]
-            key = (case_name, name)
-            if key in seen:
-                raise ValueError(f"Duplicate reference row: {key}")
-            seen.add(key)
-            if case_name not in fixtures or case_name not in actual:
-                raise ValueError(f"Missing fixture or browser case: {case_name}")
-            fixture = fixtures[case_name]["request"]
-            if row["requestSha256"] != request_digest(fixture):
-                raise ValueError(f"Reference request differs: {case_name}")
-            response = actual[case_name]["response"]
-            if response.get("model") != MODEL_ID:
-                raise ValueError(f"Unexpected browser model in {case_name}")
-            results.append(
-                {
-                    "case": case_name,
-                    "question": name,
-                    **differences(
-                        row["answer"], response["answers"][name], f"{case_name}/{name}"
-                    ),
-                }
-            )
+def compare_row(row, fixtures, actual, seen):
+    case_name, name = row["case"], row["name"]
+    key = (case_name, name)
+    if key in seen:
+        raise ValueError(f"Duplicate reference row: {key}")
+    seen.add(key)
+    if case_name not in fixtures or case_name not in actual:
+        raise ValueError(f"Missing fixture or browser case: {case_name}")
+    fixture = fixtures[case_name]["request"]
+    if row["requestSha256"] != request_digest(fixture):
+        raise ValueError(f"Reference request differs: {case_name}")
+    response = actual[case_name]["response"]
+    if response.get("model") != MODEL_ID:
+        raise ValueError(f"Unexpected browser model in {case_name}")
+    return {
+        "case": case_name,
+        "question": name,
+        **differences(row["answer"], response["answers"][name], f"{case_name}/{name}"),
+    }
+
+
+def verify_coverage(fixtures, actual, seen):
     expected = {
         (name, question)
         for name in actual
@@ -159,6 +164,9 @@ def measure(request_bytes, references, capture):
     }
     if not seen or seen != expected or observed != expected:
         raise ValueError("Reference, fixture, and browser question coverage differ")
+
+
+def summarize(actual, results):
     deltas = [
         delta for row in results for delta in row["probabilityDifferences"].values()
     ]
@@ -170,12 +178,24 @@ def measure(request_bytes, references, capture):
         "choiceChanges": sum(row.get("choiceChanged", False) for row in results),
         "maxProbabilityDifference": max(deltas),
         "meanProbabilityDifference": sum(deltas) / len(deltas),
-        "maxScoreDifference": max((row.get("scoreDifference", 0) for row in results)),
+        "maxScoreDifference": max(row.get("scoreDifference", 0) for row in results),
         "maxConfidenceDifference": max(
-            (row.get("confidenceDifference", 0) for row in results)
+            row.get("confidenceDifference", 0) for row in results
         ),
         "rows": results,
     }
+
+
+def measure(request_bytes, references, capture):
+    fixtures = index_cases(json.loads(request_bytes), "fixture")
+    actual = index_cases(capture["cases"], "browser")
+    results, seen = [], set()
+    for reference in references:
+        verify_reference(reference, request_bytes)
+        for row in reference["rows"]:
+            results.append(compare_row(row, fixtures, actual, seen))
+    verify_coverage(fixtures, actual, seen)
+    return summarize(actual, results)
 
 
 def main():
