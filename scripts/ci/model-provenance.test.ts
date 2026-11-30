@@ -13,6 +13,7 @@ import {
   RELEASE_TEST_PROVENANCE_MANIFEST_PATH,
   sha256,
   validateModelProvenance,
+  validateCommittedEvidenceReference,
   validateLockedUpstream
 } from './model-provenance.ts';
 
@@ -746,8 +747,10 @@ test('pending E4B v1 provenance pins original model licenses and exact source li
   assert.equal(license.byteLength, 13146);
   assert.equal(sha256(license), 'fb23665dee0c6687360372b516111dc9ed8baf6b4491e6412f71080b969d40ba');
   assert.equal(sha256(license), evidence.referenceFiles.license.sha256);
+  await validateCommittedEvidenceReference(evidence.referenceFiles.license, 'E4B v1 license', WORKSPACE_ROOT, true);
   const notice = await readFile(join(PACKAGE_ROOT, 'STRANDS-GEMMA4-V1-E4B-NOTICE'));
   assert.equal(sha256(notice), evidence.referenceFiles.notice.sha256);
+  await validateCommittedEvidenceReference(evidence.referenceFiles.notice, 'E4B v1 notice', WORKSPACE_ROOT, true);
   for (const text of ['StrandsAgents/strands-decider-E4B-gemma4-v1-2610', 'google/gemma-4-E4B-it', 'Apache'])
     assert.ok(notice.toString().includes(text), 'Missing E4B attribution: ' + text);
   const revisionEvidence = await readFile(join(WORKSPACE_ROOT, evidence.sourceRevisionEvidence.path));

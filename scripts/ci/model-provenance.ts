@@ -315,6 +315,8 @@ export async function validateCommittedEvidenceReference(
         'packages/web-decision/STRANDS-GEMMA4-V2-NOTICE',
         'packages/web-decision/STRANDS-GEMMA4-V1-LICENSE.md',
         'packages/web-decision/STRANDS-GEMMA4-V1-NOTICE',
+        'packages/web-decision/STRANDS-GEMMA4-V1-E4B-LICENSE.md',
+        'packages/web-decision/STRANDS-GEMMA4-V1-E4B-NOTICE',
         'packages/web-decision/STRANDS-GEMMA4-E4B-V2-NOTICE',
         'packages/web-decision/QWEN-APACHE-LICENSE.txt',
         'packages/web-decision/STRANDS-QWEN35-LICENSE.md'
