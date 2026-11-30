@@ -9,7 +9,7 @@ on:
         description: Release version to verify when running this workflow from its matching release tag
         required: true
         type: choice
-        options: ['0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0']
+        options: ['0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0']
 
 permissions:
   contents: read
@@ -56,26 +56,24 @@ jobs:
             exit 1
           fi
           case "$version" in
-            0.4.0|0.5.0|0.6.0|0.7.0|0.8.0|0.9.0) workspace_package=true ;;
+            0.4.0|0.5.0) current_package=false ;;
+            0.6.0|0.7.0|0.8.0|0.9.0|0.10.0) current_package=true ;;
             *) echo "Unsupported release version: $version" >&2; exit 1 ;;
           esac
-          printf 'version=%s\nworkspace_package=%s\n' "$version" "$workspace_package" >> "$GITHUB_OUTPUT"
+          printf 'version=%s\ncurrent_package=%s\n' "$version" "$current_package" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: steps.release.outputs.workspace_package == 'true'
         with:
           repository: apache/tvm
           ref: 7b5acb32bd271342a24130f4ef439ff6c2e52c6c
           path: .toolchains/apache-tvm-src
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: steps.release.outputs.workspace_package == 'true'
         with:
           repository: emscripten-core/emsdk
           ref: d7b4130688bfa348392b921ab04015aa15c4f154
           path: .toolchains/emsdk
           persist-credentials: false
       - name: Prepare pinned TVM runtime
-        if: steps.release.outputs.workspace_package == 'true'
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         shell: bash
@@ -97,7 +95,7 @@ jobs:
       - name: Install workspace
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Test package consumer cleanup
-        if: matrix.node == '24.0.0' && steps.release.outputs.version == '0.9.0'
+        if: matrix.node == '24.0.0' && (steps.release.outputs.version == '0.9.0' || steps.release.outputs.version == '0.10.0')
         run: node --import tsx --test scripts/ci/temporary-directories.test.ts
       - name: Enforce committed model provenance and rights evidence
         run: pnpm run check:model-provenance
@@ -118,21 +116,20 @@ jobs:
         if: matrix.node == '24.0.0'
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          CURRENT_PACKAGE: ${{ steps.release.outputs.current_package }}
         run: |
-          if [[ "$RELEASE_VERSION" == "0.6.0" || "$RELEASE_VERSION" == "0.7.0" || "$RELEASE_VERSION" == "0.8.0" || "$RELEASE_VERSION" == "0.9.0" ]]; then
+          if [[ "$CURRENT_PACKAGE" == "true" ]]; then
             script="test:types:current"
-          elif [[ "$RELEASE_VERSION" == "0.4.0" || "$RELEASE_VERSION" == "0.5.0" ]]; then
-            script="test:types:$RELEASE_VERSION"
           else
-            echo "Unsupported release version: $RELEASE_VERSION" >&2
-            exit 1
+            script="test:types:$RELEASE_VERSION"
           fi
           pnpm run "$script"
       - name: Test release package
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          CURRENT_PACKAGE: ${{ steps.release.outputs.current_package }}
         run: |
-          if [[ "$RELEASE_VERSION" == "0.6.0" || "$RELEASE_VERSION" == "0.7.0" || "$RELEASE_VERSION" == "0.8.0" || "$RELEASE_VERSION" == "0.9.0" ]]; then
+          if [[ "$CURRENT_PACKAGE" == "true" ]]; then
             script="test"
           else
             script="test:release:$RELEASE_VERSION"
@@ -141,8 +138,9 @@ jobs:
       - name: Build release package
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          CURRENT_PACKAGE: ${{ steps.release.outputs.current_package }}
         run: |
-          if [[ "$RELEASE_VERSION" == "0.6.0" || "$RELEASE_VERSION" == "0.7.0" || "$RELEASE_VERSION" == "0.8.0" || "$RELEASE_VERSION" == "0.9.0" ]]; then
+          if [[ "$CURRENT_PACKAGE" == "true" ]]; then
             script="build:package"
           else
             script="build:release:$RELEASE_VERSION"
@@ -151,21 +149,20 @@ jobs:
       - name: Pack release archive
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          CURRENT_PACKAGE: ${{ steps.release.outputs.current_package }}
         run: |
-          if [[ "$RELEASE_VERSION" == "0.6.0" || "$RELEASE_VERSION" == "0.7.0" || "$RELEASE_VERSION" == "0.8.0" || "$RELEASE_VERSION" == "0.9.0" ]]; then
+          if [[ "$CURRENT_PACKAGE" == "true" ]]; then
             npm pack --ignore-scripts ./packages/web-decision
-            exit 0
           else
-            script="pack:release:$RELEASE_VERSION"
+            pnpm run "pack:release:$RELEASE_VERSION"
           fi
-          pnpm run "$script"
       - name: Verify packed release archive
-        if: steps.release.outputs.version == '0.5.0' || steps.release.outputs.version == '0.6.0' || steps.release.outputs.version == '0.7.0' || steps.release.outputs.version == '0.8.0' || steps.release.outputs.version == '0.9.0'
+        if: steps.release.outputs.version != '0.4.0'
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: pnpm run check:package "$GITHUB_WORKSPACE/web-decision-$RELEASE_VERSION.tgz"
       - name: Audit the packed runtime dependency
-        if: matrix.node == '24.0.0' && steps.release.outputs.version != '0.5.0' && steps.release.outputs.version != '0.6.0' && steps.release.outputs.version != '0.7.0' && steps.release.outputs.version != '0.8.0' && steps.release.outputs.version != '0.9.0'
+        if: matrix.node == '24.0.0' && steps.release.outputs.version == '0.4.0'
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
