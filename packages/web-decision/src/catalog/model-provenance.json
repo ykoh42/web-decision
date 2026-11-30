@@ -88,7 +88,7 @@
         "sha256": "362d7ac04952842c9171eb0bb324d0df091a414e34beeefcb83d8bb9cb830db2"
       },
       "conversionLockEvidence": {
-        "path": "src/catalog/provenance/strands-gemma4-v1-e4b-verified-artifact-lock.json",
+        "path": "packages/web-decision/src/catalog/provenance/strands-gemma4-v1-e4b-verified-artifact-lock.json",
         "sha256": "51d8e3bf5923f5749320788b84e2dddd346148547d3d2602f3c64f82b2f110ee"
       }
     }
