@@ -7,10 +7,18 @@ import {
   finishStrandsGemma4Answer,
   packPinnedStrandsGemma4V1Request,
   type Gemma4Answer,
+  type Gemma4DecisionConfig,
   type Gemma4PackedRow
 } from './gemma4-protocol.mjs';
 
 export const STRANDS_GEMMA4_V1_E2B_MODEL = 'strands-decider-e2b-gemma4-v1-2610';
+
+interface SessionModel {
+  readonly id: string;
+  readonly decision: Gemma4DecisionConfig;
+}
+
+const e2bModel = {id: STRANDS_GEMMA4_V1_E2B_MODEL, decision: STRANDS_GEMMA4_E2B_DECISION_CONFIG};
 
 interface PointerQuestion {
   readonly ids: readonly number[];
@@ -85,7 +93,8 @@ function questionSuffix(row: Gemma4PackedRow, prefix: number): PointerQuestion {
 export function createGemma4V1Session(
   tokenizer: unknown,
   runner: Gemma4V1OwnedRunner,
-  policy = resolveGemma4V1ServingOptions()
+  policy = resolveGemma4V1ServingOptions(),
+  model: SessionModel = e2bModel
 ) {
   const {maxLength, maxBatch, maxBatchTokens, usePrefixCache} = policy;
   const closed = new AbortController();
@@ -120,10 +129,10 @@ export function createGemma4V1Session(
         const prefixes = usePrefixCache ? 1 : questions.length;
         inputTokens += questions.reduce((sum, question) => sum + question.ids.length, stateIds.length * prefixes);
         for (const [index, row] of batch.entries())
-          answers.push([row.name, finishStrandsGemma4Answer(row, logits[index], STRANDS_GEMMA4_E2B_DECISION_CONFIG)]);
+          answers.push([row.name, finishStrandsGemma4Answer(row, logits[index], model.decision)]);
       }
       return {
-        model: STRANDS_GEMMA4_V1_E2B_MODEL,
+        model: model.id,
         usage: {input_tokens: inputTokens, output_tokens: answers.length},
         answers: Object.fromEntries(answers)
       };
