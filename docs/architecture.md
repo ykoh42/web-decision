@@ -29,9 +29,7 @@ Large weight files remain outside the npm package. Their pinned public location 
 
 Build a final candidate archive once. Install that exact archive in a clean consumer and verify its package and asset digests. Run the required tests, including actual inference for every included model on each claimed browser/device configuration; missing or skipped required evidence is not a pass. Verify model-specific reference behavior, pinned artifacts, online load and inference, a cached offline load and inference without network requests, cleanup and failure paths. Keep the external verification record tied to the candidate archive and artifact hashes. If code, catalog, assets or the archive change after verification, create and verify a new candidate. Publish the exact archive that passed.
 
-Existing release snapshots and their original pins remain historical records; they are not evidence that a new package has passed. The current source tree is responsible for future packages. Prior GPU measurements must name the exact tested package, browser and device rather than imply broad support.
-
-Reproduce a historical release from its own Git tag and verify its source lock. The `0.2.0` tag omits its TVM source overlay; recover that overlay from commit `baa3c144d23e1882ba29084c9f95897b8c56accb` and check every file against the tag's lock before use. The release scripts in a later checkout are not a substitute for the tagged source.
+Follow the [release procedure](../.github/RELEASING.md#candidate-checks) for new packages. The [evidence guide](../scripts/release/RELEASE-EVIDENCE.md) includes historical checks, such as the original Kev release procedure. Run each historical check with its recorded tag and package archive. The release procedure includes [source recovery steps for older releases](../.github/RELEASING.md#historical-releases).
 
 ## Quality gates
 
