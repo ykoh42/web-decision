@@ -1,6 +1,9 @@
 import type {CommonLoadOptions, KananaFloat, ModelDescription, ModelId} from './public-types.js';
 
-export type StrandsGemma4V1ModelId = Extract<ModelId, 'strands-decider-e2b-gemma4-v1-2610'>;
+export type StrandsGemma4V1ModelId = Extract<
+  ModelId,
+  'strands-decider-e2b-gemma4-v1-2610' | 'strands-decider-e4b-gemma4-v1-2610'
+>;
 export type StrandsGemma4V1JsonValue =
   | string
   | number
