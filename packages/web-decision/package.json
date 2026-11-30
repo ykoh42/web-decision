@@ -1,6 +1,6 @@
 {
   "name": "web-decision",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Curated browser-local decision models running on TVM",
   "type": "module",
   "exports": {
@@ -86,7 +86,15 @@
     "assets/strands-gemma4-v2-e4b/rope-local.f32",
     "assets/strands-gemma4-v2-e4b/scoring-e4b.bin",
     "assets/strands-gemma4-v2-e4b/source-inventory.json",
-    "assets/strands-gemma4-v2-e4b/vision-bindings.json"
+    "assets/strands-gemma4-v2-e4b/vision-bindings.json",
+    "STRANDS-GEMMA4-V1-E4B-LICENSE.md",
+    "STRANDS-GEMMA4-V1-E4B-NOTICE",
+    "assets/strands-gemma4-v1-e4b/manifest.json",
+    "assets/strands-gemma4-v1-e4b/graph.wasm",
+    "assets/strands-gemma4-v1-e4b/decoder-bindings.json",
+    "assets/strands-gemma4-v1-e4b/base.inventory.json",
+    "assets/strands-gemma4-v1-e4b/adapter.inventory.json",
+    "assets/strands-gemma4-v1-e4b/head.inventory.json"
   ],
   "sideEffects": false,
   "scripts": {
