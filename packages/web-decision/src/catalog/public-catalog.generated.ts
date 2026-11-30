@@ -613,7 +613,7 @@ const catalog = [
         }
       },
       verification: {
-        currentBundleGpu: 'pending-exact-package',
+        currentBundleGpu: 'see-release-evidence',
         currentBundleCpuWasm: 'not-applicable',
         currentBundleJavascript: 'not-applicable'
       }
