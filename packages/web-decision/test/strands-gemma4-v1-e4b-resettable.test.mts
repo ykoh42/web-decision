@@ -117,3 +117,25 @@ test('session waits for an active inference before resetting the runtime', async
   assert.equal((await session.systemOne(request)).answers.q?.type, 'noul');
   await session.dispose();
 });
+
+test('a failed cleanup is reported and the old runtime is never reused', async () => {
+  let disposals = 0;
+  const replacement = fakeRunner(2);
+  const first: Gemma4V1E4BOwnedRunner = {
+    supportsPrefixReuse: true,
+    async run() {
+      return [Float32Array.of(1)];
+    },
+    releaseCachedMemory() {},
+    dispose() {
+      disposals++;
+      throw new Error('cleanup failed');
+    }
+  };
+  const runner = createResettableE4BRunner(first, async () => replacement.runner);
+  await assert.rejects(runner.releaseCachedMemory(), /cleanup failed/u);
+  assert.equal((await runner.run([], [], new AbortController().signal))[0]?.[0], 2);
+  await runner.dispose();
+  assert.equal(disposals, 1);
+  assert.equal(replacement.disposals, 1);
+});
