@@ -1,7 +1,8 @@
-# H2O experimental preview adapter
+# H2O adapter research notes
 
-This is a historical private preview. The current public package does not expose
-H2O through `loadDecisionModel`. The historical experimental route connected
+H2O was available through `loadDecisionModel` in a historical private preview.
+See the [package guide](../../README.md) for the current public catalog.
+The experimental route connected
 the pinned H2O plan, tokenizer, range source, incremental hashes, TVM
 owner/upload/runner and choice session through
 `loadDecisionModel`. It used the path-free pinned projection and inventory and
@@ -40,15 +41,15 @@ are signed. Its SHA pin trusts the preparation and package release. The model
 and converted artifacts still need a distribution and license review. The
 proposed directory is a technical contract, not a public deployment.
 
-The historical `test/h2o-packaged-source.test.mts` exercises an older installed
-layout with fake devices and local fixtures. Those fixtures are not included,
-so the test is skipped in a clean checkout; the current public package does not
-include the internal H2O modules it expects. It does not verify the current
-package or establish real-device execution. From `packages/web-decision`, run:
+The historical `test/h2o-packaged-source.test.mts` needs the private package
+layout and local fixtures. For the source and tokenizer checks in the current
+checkout, run these tests from `packages/web-decision`.
 
 ```sh
-node --import tsx --test test/h2o-packaged-source.test.mts
+node --import tsx --test test/h2o-dual-source.test.mts test/h2o-tokenizer-snapshot.test.mts
 ```
+
+The dual graph checks use prepared local H2O assets when available.
 
 The session has no fixed request-wide question-count cap. Each question is
 separately packed and executed in its own full graph call, sequentially. The

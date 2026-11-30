@@ -1,6 +1,6 @@
 # Historical private Strands Gemma 4 E4B v2 package
 
-E4B v2 is now in the public catalog. For current usage, see the [package README](../../../../packages/web-decision/README.md). The private candidate commands below describe the [source at `39377d7`](https://github.com/ykoh42/web-decision/tree/39377d7ad21df360f5b0c46c66cbbdc2c7d73cd7), before public catalog admission.
+E4B v2 is now in the public catalog. For current usage, see the [package README](../../../../packages/web-decision/README.md). The private candidate commands below describe the [source at `39377d7`](https://github.com/ykoh42/web-decision/blob/39377d7ad21df360f5b0c46c66cbbdc2c7d73cd7/scripts/strands/gemma4_v2/e4b_candidate/README.md), before public catalog admission.
 
 This package exercises the curated loader with the E4B profile and verified direct TVM WebGPU artifacts. Its npm version is `0.0.0-gemma4-e4b-v2-private-test` and its metadata sets `private: true`. At that source revision, the public catalog had no E4B v2 entry.
 

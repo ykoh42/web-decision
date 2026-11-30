@@ -1,13 +1,9 @@
 # Imajev internal integration candidate
 
-A historical private preview registered `experimental-imajev-4b-candidate` as
-an online-only text-choice route using separately supplied pinned assets. The
-current public package does not expose this model. An installed preview.33
-package ran three real-model cases on one Apple GPU; that experiment's evidence
-is not included in this repository.
+The historical private Imajev preview registered `experimental-imajev-4b-candidate`
+as an online-only text-choice route using separately supplied pinned assets.
 The graph's forced index narrowing, broader model quality and device
-compatibility remain unverified. Session unit tests use fake devices, scores
-and weights.
+compatibility remain unverified.
 The session reuses the Strands pinned-TVM readback lease, including quarantine
 when a drain cannot be confirmed. Its owner must install the Strands disposal
 guard after runtime tracking and before WebGPU initialization; checking the
@@ -37,18 +33,11 @@ intentionally differs from the upstream uniform fallback in that edge case.
 Before any public release, broaden the asset, graph, device and model-quality
 checks and review model and asset distribution terms.
 
-The preview.33 installed bundle was also checked on one Apple M4 Pro
-using a fixed answerable request and a fixed abstention request. Both matched
-the previous GPU scores exactly; this two-request check does not clear the
-forced graph index narrowing or establish representative quality. The previous
-support record is not included in this repository.
-
-The isolated disposal regression checks are included in the package's default
-test glob. To run them separately:
+The package test suite includes the disposal regression checks. To run them
+separately, use this command from `packages/web-decision`.
 
 ```sh
 node --import tsx --test test/imajev-disposal.test.mts
 ```
 
-Run this command from `packages/web-decision`; it uses synthetic CPU-backed
-fixtures and does not execute a model or WebGPU.
+The test uses synthetic CPU-backed fixtures.
