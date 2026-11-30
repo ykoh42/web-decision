@@ -110,7 +110,7 @@ for (const [window, total] of [
   [32768, 32767],
   [32768, 32768],
   [32768, 32769]
-]) {
+] as const) {
   const expected = reference.boundaries[`${window}:${total}`]!;
   const request = {state: expected.state, questions: {q: {type: 'noul', instructions: 'Check'}}};
   if (!expected.accepted) {
