@@ -55,6 +55,29 @@ const allowed = new Set([
 // These already-reviewed release-only changes must remain byte-identical to
 // the named a640 formal tree; they are not an allowance for package changes.
 const a640FormalCommit = 'a68bc080bc6123ef446ab36713f6fef55e002804';
+const a640SourceCommit = '54ac61a8e011418ac34dc77d5fc16e84452a69d3';
+const a640GuideCommit = '8c076f38b72b102b2994b7ea07bca0b29779dc32';
+const a640GuideHashes = new Map([
+  ['.github/RELEASING.md', '2eb5005cb3e03d30c702839091a4fdaec2e0764b59839d2afac1b12d81b2eba2'],
+  ['scripts/release/RELEASE-EVIDENCE.md', '96c96a6c3359ab9caf4c315e7b76eb677e6bf0878f39b15578e01923a3b64fbd']
+]);
+
+export function assertA640Guide(path: string, before: Buffer, after: Buffer) {
+  const expected = a640GuideHashes.get(path);
+  assert.ok(expected, `Unexpected a640 guide: ${path}`);
+  assert.ok(
+    before.equals(after) || createHash('sha256').update(after).digest('hex') === expected,
+    `Unexpected a640 guide change: ${path}`
+  );
+}
+
+export function assertA640Guides(show: (commit: string, path: string) => Buffer, verifierCommit: string) {
+  for (const [path, baseline] of [
+    ['.github/RELEASING.md', a640FormalCommit],
+    ['scripts/release/RELEASE-EVIDENCE.md', a640GuideCommit]
+  ] as const)
+    assertA640Guide(path, show(baseline, path), show(verifierCommit, path));
+}
 const a640AddedConfig = new Map([
   ['.github/workflows/a640-e2bv2-evidence.yml', '78bd80182dd47dcf935504ec69d1bb8099454b6c740ad3aaf5df88eace6c822a'],
   ['scripts/release/tsconfig.a640-evidence.json', 'f5abacde646f803c14523d3b4a9a081f6da09a688707e17b6a36dbe4f60d2c2c']
@@ -117,11 +140,19 @@ export function assertSplitVerifierSource(root: string, testedCommit: string, ve
         pythonWorkflows.includes(path),
       `Tested source differs outside release verification: ${path}`
     );
-  for (const path of changes.filter((name) => a640FormalFiles.has(name))) {
+  for (const path of changes.filter(
+    (name) => a640FormalFiles.has(name) && !(testedCommit === a640SourceCommit && name === '.github/RELEASING.md')
+  )) {
     const show = (commit: string) =>
       execFileSync('git', ['--no-optional-locks', '--no-replace-objects', 'show', `${commit}:${path}`], options);
     assert.deepEqual(show(verifierCommit), show(a640FormalCommit), `Formal release-only file differs: ${path}`);
   }
+  if (testedCommit === a640SourceCommit)
+    assertA640Guides(
+      (commit, path) =>
+        execFileSync('git', ['--no-optional-locks', '--no-replace-objects', 'show', `${commit}:${path}`], options),
+      verifierCommit
+    );
   for (const path of changes.filter((name) => a640AddedConfig.has(name))) {
     const bytes = execFileSync(
       'git',

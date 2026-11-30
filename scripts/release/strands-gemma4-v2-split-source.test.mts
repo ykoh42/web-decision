@@ -4,8 +4,43 @@ import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
-import {assertSplitVerifierSource} from './strands-gemma4-v2-split-source.mts';
+import {assertA640Guide, assertA640Guides, assertSplitVerifierSource} from './strands-gemma4-v2-split-source.mts';
 import {assertHistoricalWarmVerifier} from './strands-gemma4-v2-split-producer.mts';
+
+test('a640 release guides accept only baseline or the pinned corrected bytes', async () => {
+  for (const path of ['.github/RELEASING.md', 'scripts/release/RELEASE-EVIDENCE.md']) {
+    const baseline = Buffer.from('synthetic pinned baseline');
+    const corrected = await readFile(join(process.cwd(), path));
+    assert.doesNotThrow(() => assertA640Guide(path, baseline, baseline));
+    assert.doesNotThrow(() => assertA640Guide(path, baseline, corrected));
+    assert.throws(
+      () => assertA640Guide(path, baseline, Buffer.concat([corrected, Buffer.from('tampered')])),
+      /Unexpected a640 guide change/
+    );
+    assert.throws(
+      () => assertA640Guide(path, baseline, Buffer.from('different baseline')),
+      /Unexpected a640 guide change/
+    );
+  }
+  assert.throws(() => assertA640Guide('other.md', Buffer.alloc(0), Buffer.alloc(0)), /Unexpected a640 guide/);
+});
+
+test('both a640 guides are checked even when a tested-source revert disappears from the diff', async () => {
+  const paths = ['.github/RELEASING.md', 'scripts/release/RELEASE-EVIDENCE.md'];
+  const baseline = new Map(paths.map((path) => [path, Buffer.from('reviewed baseline: ' + path)]));
+  const corrected = new Map(
+    await Promise.all(paths.map(async (path) => [path, await readFile(join(process.cwd(), path))] as const))
+  );
+  const show = (commit: string, path: string) => (commit === 'verifier' ? corrected : baseline).get(path)!;
+  assert.doesNotThrow(() => assertA640Guides(show, 'verifier'));
+  for (const path of paths) {
+    const current = corrected.get(path)!;
+    corrected.set(path, Buffer.from('old tested source: ' + path));
+    assert.throws(() => assertA640Guides(show, 'verifier'), /Unexpected a640 guide change/);
+    corrected.set(path, current);
+  }
+  assert.doesNotThrow(() => assertA640Guides(show, 'baseline'));
+});
 
 test('historical warm verifier requires its exact clean commit, ancestry and runtime bytes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'historical-warm-source-'));
