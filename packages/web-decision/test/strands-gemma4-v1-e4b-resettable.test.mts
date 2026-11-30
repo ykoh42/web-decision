@@ -67,3 +67,53 @@ test('failed recreation leaves the session retryable and aborted requests do not
   await owned.dispose();
   assert.equal(replacement.disposals, 1);
 });
+
+test('session waits for an active inference before resetting the runtime', async () => {
+  const {createGemma4V1E4BSession} = await import('../src/strands/gemma4-v1-e4b-session.mjs');
+  let start!: () => void;
+  let finish!: () => void;
+  const started = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  let disposed = 0;
+  const first: Gemma4V1E4BOwnedRunner = {
+    supportsPrefixReuse: true,
+    async run(_state, questions) {
+      start();
+      await finished;
+      return questions.map(() => [0, 1]);
+    },
+    releaseCachedMemory() {},
+    dispose() {
+      disposed++;
+    }
+  };
+  const replacement: Gemma4V1E4BOwnedRunner = {
+    supportsPrefixReuse: true,
+    async run(_state, questions) {
+      return questions.map(() => [0, 1]);
+    },
+    releaseCachedMemory() {},
+    dispose() {}
+  };
+  const runner = createResettableE4BRunner(first, async () => replacement);
+  const tokenizer = {
+    encode: (text: string) => ({ids: Array.from(text, (character) => character.codePointAt(0)!)}),
+    decode: (ids: number[]) => String.fromCodePoint(...ids)
+  };
+  const session = createGemma4V1E4BSession(tokenizer, runner);
+  const request = {state: 'example', questions: {q: {instructions: 'confirm'}}};
+  const inference = session.systemOne(request);
+  await started;
+  const release = session.releaseCachedMemory();
+  assert.equal(disposed, 0);
+  finish();
+  await inference;
+  await release;
+  assert.equal(disposed, 1);
+  assert.equal((await session.systemOne(request)).answers.q?.type, 'noul');
+  await session.dispose();
+});
