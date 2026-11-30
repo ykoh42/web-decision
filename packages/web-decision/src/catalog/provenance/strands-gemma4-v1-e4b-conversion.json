@@ -1,0 +1,254 @@
+{
+  "format": "web-decision-strands-gemma4-v1-e4b-conversion-v1",
+  "runtime": "TVM WebGPU",
+  "sourceCommit": "0a3bf5d3bcce2fac08210795d500196721317a80",
+  "recipeFiles": [
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/bf16_lowering.py",
+      "sha256": "15aa984c212d4f9df2feb36e09caf7f9139bf90523f5f5438cd9dc1b70d79fc5"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/build_all_layer_bindings.py",
+      "sha256": "43e2a0d1cf25fcd9e365255ebfda44bc2aa5b694b0f04f6397485b16d7774e32"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/build_combined_graph.py",
+      "sha256": "e0a8133c2e4d91840fb9d9afee9f3acfdfe2d55eec4942b147bc5269fe834cbe"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/build_final_norm.py",
+      "sha256": "a8ad9214b157a20d1f02cadd36bde5689ee631b6218fa4f01730f982e944e4c8"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/build_head_bindings.py",
+      "sha256": "db8d50ea7bc040cbebc57688bf160ec8a66ad563874283a1dad86f7729a9c5da"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/build_layer_bindings.py",
+      "sha256": "3c712e8daec1f1bec19d82a420d46d9af0a4618d52c49cab5162144009a3f3e2"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/build_layer_gpu_fixture.py",
+      "sha256": "e46cee37cd177fc8e8485254a914d63258fca12086d88322555656d899d87ef7"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/build_per_layer_bindings.py",
+      "sha256": "a31a892dae8337f6fde92270e0234eaec154f4c5ae5f053c45b3b67db8484692"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/build_source_inventory.py",
+      "sha256": "d8e1be8d190e135bb64f082ea4f31981b7ebb88e0af8f96121630784621699d0"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/canonical_shape_stores.py",
+      "sha256": "d089ca1dc7dec622a5a32f26188bfb131dc533554b808164a641276ca55b076a"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/causal_attention.py",
+      "sha256": "d383dab9ceb34d6a56df5b3d5a057da5a3056b2298ed8c2f0608e599cd8a6466"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/inventory.py",
+      "sha256": "f4f601a74ca1bf6d7388d8e54da1d54bb9cb06596d09ea9f07ff94428231c423"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/lora_projection.py",
+      "sha256": "d509c087273de21461a975f4a0cc269f8f9b169e7cd11c9f210b67f1022380dc"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/per_layer_input.py",
+      "sha256": "769299879e6d5242ef07d51af0ded2ac592864efee46c5ec29c3ebaee79b2b7e"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/pointer_head.py",
+      "sha256": "dc723f7b3ac790ec2363156b277c39bd1b6d8f67c4fef1c0ea12d154fbf021d3"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/query_tiled_attention.py",
+      "sha256": "f509f4767894ccdb846897933207853f7e763742157aa15e8af5d88630467cac"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/real_questions_probe.py",
+      "sha256": "ae7a19aabe153258e2ac3d52e3ff88f8bf98dd6797da398406248f6caa728794"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/reference_provenance.py",
+      "sha256": "bf47056105eed5a2d9bea50ac63756f3a50bc5b5d0f44aa67df1c9e57195e533"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/rotary_input.py",
+      "sha256": "f840c8ac9dd9114a54c22bd1deaccd8565a1d1a1b8082041d7b377eb1966d94e"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/stable_shape_helpers.py",
+      "sha256": "6b29d87510f08b5ce7baf93e9b2367473885c499323e758437d1cc53b1ee4b47"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/streamed_decoder_probe.py",
+      "sha256": "8701ad608f7bc1c7ba222ba7eaff7f9e61a9f7a9cffd5aa80fbf2e9c340a6502"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/streamed_mask.py",
+      "sha256": "89e8064ada74f87c45fa47cade0e1f8617b4ef0fa48ba53e7b7aa9b5d2329dfa"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_build_all_layer_bindings.py",
+      "sha256": "c09f1fd44dcf8d4a518d6add98dec86cbda96e06cadc67559ad1f4492c8f3a93"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_build_layer_bindings.py",
+      "sha256": "73e4f25c6ec725898bfb202ac3d377771dfdfd50e7a63473e7bedb7fc3db89bd"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_build_source_inventory.py",
+      "sha256": "b87a55523490f83a6890243a1fe6d63fd08b052c8fc0eebfefb5fe3a9d99d200"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_canonical_shape_stores.py",
+      "sha256": "c479f9b8868dc82854e038fa66a06d63dd85c98f52aa219d72455b64d52012e3"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_causal_attention.py",
+      "sha256": "485a31181774f83c7c6274df94788380bc563900091dc4112858607ef9a054ab"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_inventory.py",
+      "sha256": "6584f1200bdd1c12193eb6d78cdb0c2b3842ac70f488ab2afc689d1a9496195f"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_lora_projection.py",
+      "sha256": "01121a669e816378c5e5c775ed30091c75c8a0947517d04c4c7b8c77a6ad632b"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_per_layer_input.py",
+      "sha256": "e7649f50ebc1f28260537424907e6bb7c0f45ce0dba5946f16a58738722232da"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_pointer_head.py",
+      "sha256": "d41f5ccad9539effdf74d3fdc592e3988b8cdaa6b12e7478a9a15543a43b27b8"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_query_tiled_attention.py",
+      "sha256": "a106422c6d115985f19a299d33ae9e4e50e92964cae8ad5492a392921fc0fff1"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_rotary_input.py",
+      "sha256": "c48e2e6c4074b85a70e1e2cb06f3063d264a800431b14e018eb796b473fff957"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_stable_shape_helpers.py",
+      "sha256": "923ddec31b980a50207227cc9db30bb64f537c8d7d1a9cf53c573dc35fccfc0f"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_tile_slice_ir.py",
+      "sha256": "3171c5068006b6d83178b436ea1503dbc409fe3776008b9876c3a5e2299e1153"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_tiled_layer.py",
+      "sha256": "a8078a8dcb250724e786dbc4b51de2f28f1cd14062cf4def145109b99a56f4ad"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_upstream_request_boundaries.py",
+      "sha256": "bc5b6e9a50e774c126eef0b043411402a83e4cb4fbdcf96bb56c07f453326131"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/test_upstream_vision_support.py",
+      "sha256": "661272d0b8acf281ba22ed9ab317574d60cf78d760778fea9f6ef5f17067f611"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/tile_slice_ir.py",
+      "sha256": "524d7889a1d224a9e682c6acdd8ee821e97b530efe80c9170c0de21f226dc0c9"
+    },
+    {
+      "path": "scripts/strands/gemma4_v1_e4b/tiled_layer.py",
+      "sha256": "dc9005c151e486917a088a6954a9cdd091fbb183e9dbb8cd6ad4f9852409320b"
+    },
+    {
+      "path": "scripts/strands/gemma4_v2/build_model_tvm.py",
+      "sha256": "bd99dfe1e2b5579f14cf97db76e833c75756be680817b1b7dad2da5c195cf9bb"
+    },
+    {
+      "path": "scripts/strands/qwen35/build_fp32_vision_webgpu.py",
+      "sha256": "1795f51c336541572aba03f5c53156f247f3a1419dacf139242905fd644ef3fd"
+    },
+    {
+      "path": "scripts/strands/qwen35/build_gdn_prefix_candidate.py",
+      "sha256": "c3bcee5726d87d1bf6c51e5815a43869ebabcb0ef652cc0668ee1e452bda089c"
+    },
+    {
+      "path": "scripts/strands/qwen35/qwen35_gdn_cumulative_decay.py",
+      "sha256": "a5b6a9676d2548d592b1129c9052bd065933a356c2de57569ddc61588adf155e"
+    },
+    {
+      "path": "scripts/strands/qwen35/qwen35_tvm_build.py",
+      "sha256": "53a8c7f3e6e48e1461be6c7b59814af8bee8c5b11c5a8b740e89c2c42f98073c"
+    },
+    {
+      "path": "scripts/strands/qwen35/qwen35_vm_shape_order.py",
+      "sha256": "7fb6d5b810cd8d045aad81e695a0124990b3352950edbcb7160d2dd979ea27c8"
+    },
+    {
+      "path": "scripts/strands/qwen35/test_build_fp32_vision_webgpu.py",
+      "sha256": "0a908944c324098acb791d10bf07e827b8717a0638fc340d2e80b273c3bda280"
+    },
+    {
+      "path": "scripts/strands/qwen35/test_gdn_prefix_candidate.py",
+      "sha256": "442d21e67e87914a48c083175710a3855441d1c8d048a3fa1d16d82febf0e478"
+    }
+  ],
+  "buildReport": {
+    "sha256": "d061b2819f568a28610540a2dd28a0a28ad93d3ffefa44d58ebcb9dca9ace1b4",
+    "status": "success",
+    "graphSha256": "22d0508a753e3d55f1d5b307aa99bacd6f262a0d3adfd46785ddb900f6a14749",
+    "graphBytes": 5927120,
+    "buildBackend": "native-tvm",
+    "onnxImportOrExportUsed": false,
+    "buildEnvironment": {
+      "nativeTvm": {
+        "source": {
+          "revision": "7b5acb32bd271342a24130f4ef439ff6c2e52c6c",
+          "patches": []
+        },
+        "pythonPackage": {
+          "version": "0.27.0.post1"
+        }
+      },
+      "packages": {
+        "apache-tvm": "0.27.0.post1",
+        "apache-tvm-ffi": "0.1.15.post1",
+        "numpy": "2.4.6",
+        "safetensors": "0.8.0",
+        "torch": "2.8.0",
+        "transformers": "5.22.2"
+      },
+      "emsdkRevision": "d7b4130688bfa348392b921ab04015aa15c4f154",
+      "verifiedWheels": {
+        "apache-tvm": {
+          "wheelSha256": "d61102c6b039b889dd66a2cbd4058d0308e43b02a04d86981478674a0a5de2e9",
+          "verifiedFiles": 1884
+        },
+        "apache-tvm-ffi": {
+          "wheelSha256": "228f6243cf32820c53f54eaaeb3432ce4807e046495836efed5c4a741471c0a9",
+          "verifiedFiles": 256
+        }
+      },
+      "runtimeBitcodeSha256": {
+        "wasm_runtime.bc": "1974cd7846e3735735fe48828856b7113257a426c24a49e44f45c79c412b972f",
+        "tvmjs_support.bc": "24088d9f55002852d513af36b64770dacb1825e5dffebb95d23b43f104b19fc9",
+        "webgpu_runtime.bc": "c4baf79ed300de425db4d81743ab89d36cee323e40e18904c4ef7f196f2fe0aa"
+      }
+    },
+    "checkpointSha256": {
+      "base": "cfbd3d2f1cd71bd471c37fe2bf8546d5028d41e5736f64e1ca6c6b8893125503",
+      "adapter": "0fd1bf62d764747b6f8531dbe153e79655fb0c8cbfdf5c85abae2d658974b944",
+      "head": "609cd2b6fdd4c65b6b5df1abfcb0c7a60dced2d50322e7610f64f5c92fbba113"
+    }
+  },
+  "publishedRecipe": "scripts/strands/gemma4_v1_e4b/build_release_evidence.py",
+  "scope": "Independent native graph rebuild and source provenance; no exact release package, GPU or runtime approval.",
+  "tvm": {
+    "version": "0.27.0.post1",
+    "revision": "7b5acb32bd271342a24130f4ef439ff6c2e52c6c",
+    "sourceChanges": []
+  }
+}

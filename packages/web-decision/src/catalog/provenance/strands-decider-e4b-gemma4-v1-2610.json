@@ -1,12 +1,7 @@
 {
   "schemaVersion": 1,
   "modelId": "strands-decider-e4b-gemma4-v1-2610",
-  "status": "pending",
-  "unresolved": [
-    "Independently reproduce the native TVM graph with complete pinned compiler and checkpoint evidence.",
-    "Validate source and attribution evidence for the exact public package.",
-    "Verify the exact release archive with physical WebGPU, original-reference comparisons, remote loading, and offline restart."
-  ],
+  "status": "verified",
   "sourceLineage": [
     {
       "role": "base",
@@ -73,5 +68,49 @@
     "emsdkRevision": "d7b4130688bfa348392b921ab04015aa15c4f154",
     "priorBuildReportSha256": "910f23f5117877ecb3727b95cd01ce07b15da22828365448961c91fafa3a72bd",
     "limitation": "The earlier build report did not record the Python TVM package version; an independent release rebuild is required."
+  },
+  "rights": [
+    {
+      "subject": "Pinned Strands E4B Gemma 4 v1 pointer and browser lowering",
+      "license": "Apache-2.0",
+      "redistribution": "conditional",
+      "conditions": [
+        "Include the exact original packaged license.",
+        "Preserve source attribution and mark the generated browser artifact as a modification."
+      ],
+      "evidence": {
+        "path": "packages/web-decision/STRANDS-GEMMA4-V1-E4B-LICENSE.md",
+        "sha256": "fb23665dee0c6687360372b516111dc9ed8baf6b4491e6412f71080b969d40ba"
+      }
+    },
+    {
+      "subject": "Attribution for pinned Gemma 4 E4B base and Strands adapter",
+      "license": "Apache-2.0",
+      "redistribution": "conditional",
+      "conditions": [
+        "Retain attribution and license information."
+      ],
+      "evidence": {
+        "path": "packages/web-decision/STRANDS-GEMMA4-V1-E4B-NOTICE",
+        "sha256": "479140ee76086641b4cbafcf4537d0dba528c3fbad3d495b80234ded30f1f1c9"
+      }
+    }
+  ],
+  "conversion": {
+    "repository": "https://github.com/ykoh42/web-decision",
+    "revision": "0a3bf5d3bcce2fac08210795d500196721317a80",
+    "recipe": {
+      "path": "packages/web-decision/src/catalog/provenance/strands-gemma4-v1-e4b-conversion.json",
+      "sha256": "6e73b8a408ab0e01e8b6b4ca2c77959eec5028708dadc226e76daf44e98b8577"
+    },
+    "config": {
+      "path": "packages/web-decision/src/catalog/provenance/strands-gemma4-v1-e4b-conversion.json",
+      "sha256": "6e73b8a408ab0e01e8b6b4ca2c77959eec5028708dadc226e76daf44e98b8577"
+    },
+    "toolchain": {
+      "path": "packages/web-decision/src/catalog/provenance/strands-gemma4-v1-e4b-conversion.json",
+      "sha256": "6e73b8a408ab0e01e8b6b4ca2c77959eec5028708dadc226e76daf44e98b8577"
+    },
+    "artifactLockSha256": "51d8e3bf5923f5749320788b84e2dddd346148547d3d2602f3c64f82b2f110ee"
   }
 }

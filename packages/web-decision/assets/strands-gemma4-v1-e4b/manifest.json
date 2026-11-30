@@ -2,7 +2,7 @@
   "format": "web-decision-strands-gemma4-v1-e4b-tvm-artifacts-v1",
   "modelId": "strands-decider-e4b-gemma4-v1-2610",
   "backend": "tvm-webgpu",
-  "experimental": true,
+  "experimental": false,
   "files": {
     "graph.wasm": {
       "bytes": 5927120,

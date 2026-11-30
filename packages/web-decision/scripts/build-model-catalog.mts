@@ -1087,12 +1087,12 @@ async function createGemma4V1E4BArtifactLock(model: CuratedModel): Promise<Catal
   const manifestFile = await readJson(path.join(packageRoot, manifestPath));
   const manifest = manifestFile.value;
   failUnless(
-    sha256(manifestFile.bytes) === 'a7568cf5670e24a569e1565b9f5bed61b5fb8978fc15c1529d121e94ffb52fe2' &&
+    sha256(manifestFile.bytes) === '2773579fd6ea5f1cd5e082c1b087f9fa9926c43282ba6ed67d2316593102ef9d' &&
       isRecord(manifest) &&
       manifest.format === 'web-decision-strands-gemma4-v1-e4b-tvm-artifacts-v1' &&
       manifest.modelId === modelId &&
       manifest.backend === 'tvm-webgpu' &&
-      manifest.experimental === true &&
+      manifest.experimental === false &&
       isRecord(manifest.files) &&
       JSON.stringify(manifest.files) === JSON.stringify(expected),
     'Gemma E4B v1 manifest differs from its immutable pin.'
@@ -1116,7 +1116,7 @@ async function createGemma4V1E4BArtifactLock(model: CuratedModel): Promise<Catal
       rawSha256: sha256(manifestFile.bytes),
       canonicalSha256: sha256(canonicalBytes),
       canonicalBytes: canonicalBytes.byteLength,
-      experimental: true,
+      experimental: false,
       files: expected
     },
     bundledRuntimeFiles,

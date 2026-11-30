@@ -147,10 +147,10 @@ test('catalog retains pinned TVM descriptors including Gemma', () => {
   assert.equal(e4b.description.features.imageChoice?.status, 'implemented');
   assert.equal(e4b.description.verification.currentBundleGpu, 'see-release-evidence');
   assert.ok(e4b.artifacts.manifest.files['gemma4-v2-e4b.json']);
-  const pendingE4bV1 = MODEL_CATALOG_BY_ID['strands-decider-e4b-gemma4-v1-2610'];
-  assert.equal(pendingE4bV1.artifacts.manifest.experimental, true);
-  assert.equal(pendingE4bV1.description.checkpoint.revision, '1344d44397c457f3be34b8ff15c593b41248c6bf');
-  assert.equal((APPROVED_MODEL_IDS as readonly string[]).includes(pendingE4bV1.modelId), false);
+  const e4bV1 = MODEL_CATALOG_BY_ID['strands-decider-e4b-gemma4-v1-2610'];
+  assert.equal(e4bV1.artifacts.manifest.experimental, false);
+  assert.equal(e4bV1.description.checkpoint.revision, '1344d44397c457f3be34b8ff15c593b41248c6bf');
+  assert.equal((APPROVED_MODEL_IDS as readonly string[]).includes(e4bV1.modelId), true);
 });
 
 test('public generated catalog and model ID type include verified models only', async () => {

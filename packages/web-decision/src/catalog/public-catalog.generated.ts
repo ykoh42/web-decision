@@ -545,6 +545,79 @@ const catalog = [
         currentBundleJavascript: 'not-applicable'
       }
     }
+  },
+  {
+    modelId: 'strands-decider-e4b-gemma4-v1-2610',
+    description: {
+      adapter: 'strands-gemma4-v1-e4b',
+      precision: 'BF16 source with model-specific native TVM WebGPU lowering',
+      checkpoint: {
+        repository: 'StrandsAgents/strands-decider-E4B-gemma4-v1-2610',
+        revision: '1344d44397c457f3be34b8ff15c593b41248c6bf',
+        weightSha256: '0fd1bf62d764747b6f8531dbe153e79655fb0c8cbfdf5c85abae2d658974b944'
+      },
+      assets: {
+        integrity: 'pinned-manifest',
+        location: 'package-and-pinned-upstream',
+        additionalFiles:
+          'The TVM graph and binding inventories are bundled; the tokenizer and verified checkpoint ranges use pinned upstream revisions.',
+        requiredFiles: [
+          'manifest.json',
+          'graph.wasm',
+          'decoder-bindings.json',
+          'base.inventory.json',
+          'adapter.inventory.json',
+          'head.inventory.json'
+        ],
+        manifestSha256: 'e8f0b94b445c46591ba4a333d80c7545b688e0fe52c72867d0d7151941c42a93'
+      },
+      licenses: {
+        project: 'Apache-2.0',
+        modelTerms: 'Apache-2.0',
+        modelCard:
+          'https://huggingface.co/StrandsAgents/strands-decider-E4B-gemma4-v1-2610/tree/1344d44397c457f3be34b8ff15c593b41248c6bf'
+      },
+      backend: {
+        name: 'tvm-webgpu',
+        requiredFeatures: [],
+        requiredLimits: {},
+        requiresNonFallbackAdapter: false
+      },
+      features: {
+        textChoice: {
+          status: 'implemented',
+          abstention: 'explicit-noul',
+          limits: [
+            {
+              resource: 'tokens',
+              scope: 'question',
+              defaultMax: 4096,
+              description: 'Default upstream serving limit; an explicit maxLength can be set subject to hardware.'
+            },
+            {
+              resource: 'questions',
+              scope: 'request',
+              min: 1
+            }
+          ],
+          handling: 'state-and-question-decoder-readout',
+          tokenCount: 'upstream-prefix-cache-dependent',
+          score: {
+            basis: 'strands-readout',
+            calibration: 'not-guaranteed'
+          }
+        },
+        typedTextQuestionTypes: ['choice', 'noul', 'score'],
+        imageChoice: {
+          status: 'not-implemented'
+        }
+      },
+      verification: {
+        currentBundleGpu: 'pending-exact-package',
+        currentBundleCpuWasm: 'not-applicable',
+        currentBundleJavascript: 'not-applicable'
+      }
+    }
   }
 ] as unknown as readonly PublicCatalogEntry[];
 export const APPROVED_MODEL_IDS = Object.freeze(catalog.map(({modelId}) => modelId));

@@ -119,8 +119,7 @@ test('pending Gemma provenance passes main validation and fails release validati
     evidenceOverrides: {[GEMMA_V2_MODEL_ID + '.json']: pending}
   };
   assert.deepEqual((await validateTemporaryManifest(bytes, {...options, allowPending: true})).pendingModelIds, [
-    GEMMA_V2_MODEL_ID,
-    'strands-decider-e4b-gemma4-v1-2610'
+    GEMMA_V2_MODEL_ID
   ]);
   await assert.rejects(
     validateTemporaryManifest(bytes, options),
@@ -732,7 +731,7 @@ function requiredEvidence(value: Buffer | undefined): Buffer {
   return value;
 }
 
-test('pending E4B v1 provenance pins original model licenses and exact source lineage', async () => {
+test('verified E4B v1 source provenance pins original licenses and exact lineage', async () => {
   const id = 'strands-decider-e4b-gemma4-v1-2610';
   const evidence = JSON.parse(await readFile(join(PACKAGE_ROOT, MODEL_PROVENANCE_EVIDENCE_ROOT, id + '.json'), 'utf8'));
   const {artifactLock} = await readProductionInputs();
@@ -741,7 +740,7 @@ test('pending E4B v1 provenance pins original model licenses and exact source li
     (artifactLock as {byModelId: Record<string, unknown>}).byModelId[id],
     id
   );
-  assert.equal(evidence.status, 'pending');
+  assert.equal(evidence.status, 'verified');
   assert.equal(evidence.upstreamTrainingProvenance.codeRevision, 'unknown');
   const license = await readFile(join(PACKAGE_ROOT, 'STRANDS-GEMMA4-V1-E4B-LICENSE.md'));
   assert.equal(license.byteLength, 13146);

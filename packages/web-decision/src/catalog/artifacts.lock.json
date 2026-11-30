@@ -604,10 +604,10 @@
       "schemaVersion": 1,
       "manifest": {
         "sourcePath": "assets/strands-gemma4-v1-e4b/manifest.json",
-        "rawSha256": "a7568cf5670e24a569e1565b9f5bed61b5fb8978fc15c1529d121e94ffb52fe2",
-        "canonicalSha256": "312c4d3290c026a519149178c52a9c8927bfed7185703c9359e568d59230226a",
-        "canonicalBytes": 736,
-        "experimental": true,
+        "rawSha256": "2773579fd6ea5f1cd5e082c1b087f9fa9926c43282ba6ed67d2316593102ef9d",
+        "canonicalSha256": "e8f0b94b445c46591ba4a333d80c7545b688e0fe52c72867d0d7151941c42a93",
+        "canonicalBytes": 737,
+        "experimental": false,
         "files": {
           "graph.wasm": {
             "bytes": 5927120,
