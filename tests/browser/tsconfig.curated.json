@@ -23,6 +23,8 @@
     "gemma-v1-e4b-persistent-seed.spec.ts",
     "gemma-v1-e4b-persistent-resources.mts",
     "gemma-v1-e4b-persistent-resources.test.mts",
+    "gemma-v1-e4b-seed-proof.mts",
+    "gemma-v1-e4b-seed-proof.test.mts",
     "gemma-v2-public-real-webgpu.spec.ts",
     "gemma-v2-raw-capture.test.mts",
     "curated-harness.spec.ts",
