@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.tools.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["strands-gemma4-v2-a640-*.mts"]
+}

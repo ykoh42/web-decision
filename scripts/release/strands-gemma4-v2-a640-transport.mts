@@ -126,6 +126,16 @@ export function assertA640Transport(input: {
   assert.deepEqual(long.browserCDP, corpus.browserCDP);
   assert.deepEqual(long.host, corpus.host);
   assert.deepEqual(long.adapter, corpus.adapter);
+  const cdp = record(long.browserCDP, 'Missing Chromium version evidence');
+  assert.ok(cdp.product === 'Chrome/158.0.8127.18' || cdp.product === 'HeadlessChrome/158.0.8127.18');
+  assert.equal(cdp.protocolVersion, '1.3');
+  assert.equal(cdp.revision, '@6449d9f9a6a906edff724b7b220199b3fde4615c');
+  const browser = record(long.browser, 'Missing Chromium browser evidence');
+  assert.deepEqual([browser.name, browser.version], ['chromium', '158.0.8127.18']);
+  assert.deepEqual(corpus.browser, browser);
+  const device = record(record(long.host, 'Missing host evidence').device, 'Missing physical host');
+  assert.equal(device.isVirtual, false);
+  assert.ok(typeof device.model === 'string' && device.model.trim());
   for (const stage of [long, corpus]) {
     assert.deepEqual(stage.cacheVerification, {verifiedBytes: 9_693_795_461, verifiedEntries: 9191});
     const storage = record(stage.storage, 'Missing persistent storage evidence');
@@ -133,18 +143,18 @@ export function assertA640Transport(input: {
     assert.equal(storage.origin, 'http://127.0.0.1:44387');
     assert.equal(storage.requiredOfflineWeightBytes, requiredOfflineWeightBytes);
     const quota = record(storage.before, 'Missing Chromium quota');
-    assert.ok(
-      typeof quota.quota === 'number' && Number.isSafeInteger(quota.quota) && quota.quota >= requiredOfflineWeightBytes
-    );
+    assert.ok(typeof quota.quota === 'number' && Number.isSafeInteger(quota.quota) && quota.quota >= 9_750_000_000);
     assert.ok(
       typeof quota.usage === 'number' &&
         Number.isSafeInteger(quota.usage) &&
         quota.usage >= 0 &&
         quota.usage <= quota.quota
     );
+    assert.equal(quota.overrideActive, false);
   }
   const initial = record(record(long.storage, 'Missing storage').before, 'Missing initial quota');
-  assert.ok((initial.quota as number) - (initial.usage as number) >= requiredOfflineWeightBytes);
+  assert.equal(initial.usage, 0);
+  assert.ok((initial.quota as number) - (initial.usage as number) >= 9_750_000_000);
   assert.deepEqual(record(long.storage, 'Missing storage').prepared, {
     readyBefore: false,
     readyAfter: true,

@@ -59,7 +59,7 @@ function synthetic() {
     mode: 'persistent-chromium-profile',
     origin: 'http://127.0.0.1:44387',
     requiredOfflineWeightBytes,
-    before: {quota: requiredOfflineWeightBytes * 2, usage: 0},
+    before: {quota: requiredOfflineWeightBytes * 2, usage: 0, overrideActive: false},
     prepared: {readyBefore: false, readyAfter: true, upstreamBytes: requiredOfflineWeightBytes}
   };
   const corpusStorage = {...storage, prepared: {readyBefore: true, readyAfter: true, upstreamBytes: 0}};
@@ -83,13 +83,19 @@ function synthetic() {
     cacheVerification,
     storage,
     rehash: {mode: 'online-prepareOffline-after-short-inference'},
-    browserCDP: {version: 'test'},
-    host: {model: 'test'},
+    browser: {name: 'chromium', version: '158.0.8127.18'},
+    browserCDP: {
+      product: 'Chrome/158.0.8127.18',
+      protocolVersion: '1.3',
+      revision: '@6449d9f9a6a906edff724b7b220199b3fde4615c'
+    },
+    host: {device: {model: 'synthetic', isVirtual: false}},
     adapter: {isFallbackAdapter: false}
   };
   const longProcessSha256 = sha('synthetic process');
   const corpus = {
     profileIdentity,
+    browser: long.browser,
     browserCDP: long.browserCDP,
     host: long.host,
     adapter: long.adapter,
@@ -132,6 +138,30 @@ test('synthetic transport separates real-model online proof and verified local r
     })
   );
   assert.throws(() => assertA640Transport({...x, corpus: {...x.corpus, profileIdentity: {dev: 1, ino: 3}}}));
+  assert.throws(() =>
+    assertA640Transport({...x, long: {...x.long, host: undefined}, corpus: {...x.corpus, host: undefined}})
+  );
+  assert.throws(() =>
+    assertA640Transport({...x, long: {...x.long, browserCDP: undefined}, corpus: {...x.corpus, browserCDP: undefined}})
+  );
+  const wrongBrowser = {...x.long.browserCDP, revision: '@wrong'};
+  assert.throws(() =>
+    assertA640Transport({
+      ...x,
+      long: {...x.long, browserCDP: wrongBrowser},
+      corpus: {...x.corpus, browserCDP: wrongBrowser}
+    })
+  );
+  const virtualHost = {device: {model: 'synthetic', isVirtual: true}};
+  assert.throws(() =>
+    assertA640Transport({...x, long: {...x.long, host: virtualHost}, corpus: {...x.corpus, host: virtualHost}})
+  );
+  const overridden = {...x.long.storage, before: {...x.long.storage.before, overrideActive: true}};
+  assert.throws(() => assertA640Transport({...x, long: {...x.long, storage: overridden}}));
+  const insufficient = {...x.long.storage, before: {...x.long.storage.before, quota: 9_650_000_000}};
+  assert.throws(() => assertA640Transport({...x, long: {...x.long, storage: insufficient}}));
+  const dirty = {...x.long.storage, before: {...x.long.storage.before, usage: 1}};
+  assert.throws(() => assertA640Transport({...x, long: {...x.long, storage: dirty}}));
   assert.throws(() => assertA640Transport({...x, corpus: {...x.corpus, cacheVerification: {verifiedEntries: 1}}}));
   assert.throws(() => assertA640Transport({...x, longProcessSha256: 'f'.repeat(64)}));
   const local = JSON.parse(x.localBytes.toString());

@@ -40,23 +40,7 @@ export function verifyOnlineShort(online: Record<string, unknown>, cpu: Buffer) 
   return {requestSha256: reference.requestSha256, maxDelta: Math.max(0, ...differences)};
 }
 
-/** Verify 32K content and delivered files. Transport and stage exits are separate mandatory checks. */
-export async function verifyA640LongRecord(report: unknown, rawBytes: Buffer, archive: ArchiveInfo, cpu: Buffer) {
-  const data = record(report, 'Invalid 32K attachment');
-  const raw = record(JSON.parse(rawBytes.toString('utf8')), 'Invalid original 32K JSON');
-  assert.equal(data.raw32kSha256, sha256(rawBytes));
-  for (const [key, value] of Object.entries(raw)) assert.deepEqual(data[key], value, `32K raw ${key} differs.`);
-  assert.deepEqual(data.archive, a640LongIdentity.archive);
-  assert.deepEqual(archiveIdentity(archive), a640LongIdentity.archive);
-  assert.equal(data.sourceCommit, a640LongIdentity.sourceCommit);
-  assert.equal(data.releaseApproved, false);
-  assert.equal(data.schemaVersion, 1);
-  assert.equal(data.source, 'pinned-upstream');
-  assert.equal(data.sourceRevision, 'c3c845782095b31d438963ac2afcdfe41b49f757');
-  assert.equal(data.checkpointRevision, 'a5f32ea1bffe2e91c25c0c641d444e8115e28212');
-  assert.equal(data.archiveSha256, a640LongIdentity.archive.sha256);
-  assert.equal(data.bundleSha256, a640LongIdentity.archive.bundleSha256);
-  assert.equal(data.packageVersion, '0.9.0');
+export function assertA640LongReference(data: Record<string, unknown>, cpu: Buffer) {
   assert.equal(data.modelId, 'strands-decider-e2b-gemma4-v2-2611');
   const refs = validateGemmaV2CpuReferences(cpu);
   const expected = refs['text-32768']!;
@@ -78,6 +62,28 @@ export async function verifyA640LongRecord(report: unknown, rawBytes: Buffer, ar
   assert.ok(typeof longCase.resultJson === 'string');
   const expectedReference = JSON.parse(longCase.resultJson);
   assert.deepEqual(data.reference, expectedReference);
+  return {expected, answer, maxDelta: Math.max(0, ...differences)};
+}
+
+/** Verify 32K content and delivered files. Transport and stage exits are separate mandatory checks. */
+export async function verifyA640LongRecord(report: unknown, rawBytes: Buffer, archive: ArchiveInfo, cpu: Buffer) {
+  const data = record(report, 'Invalid 32K attachment');
+  const raw = record(JSON.parse(rawBytes.toString('utf8')), 'Invalid original 32K JSON');
+  assert.equal(data.raw32kSha256, sha256(rawBytes));
+  for (const [key, value] of Object.entries(raw)) assert.deepEqual(data[key], value, `32K raw ${key} differs.`);
+  assert.deepEqual(data.archive, a640LongIdentity.archive);
+  assert.deepEqual(archiveIdentity(archive), a640LongIdentity.archive);
+  assert.equal(data.sourceCommit, a640LongIdentity.sourceCommit);
+  assert.equal(data.releaseApproved, false);
+  assert.equal(data.schemaVersion, 1);
+  assert.equal(data.source, 'pinned-upstream');
+  assert.equal(data.sourceRevision, 'c3c845782095b31d438963ac2afcdfe41b49f757');
+  assert.equal(data.checkpointRevision, 'a5f32ea1bffe2e91c25c0c641d444e8115e28212');
+  assert.equal(data.archiveSha256, a640LongIdentity.archive.sha256);
+  assert.equal(data.bundleSha256, a640LongIdentity.archive.bundleSha256);
+  assert.equal(data.packageVersion, '0.9.0');
+  assert.equal(data.modelId, 'strands-decider-e2b-gemma4-v2-2611');
+  const {expected, answer, maxDelta} = assertA640LongReference(data, cpu);
   const scorer = await findGemmaV2ScorerPin(archive.installedRoot, archive.archiveFiles);
   assert.equal(scorer.sha256, '8085064019fd3c3a3fc2afd3c429a4ed9487d8f7cb7d6315e84e266be3a28058');
   assert.deepEqual(data.scorer, scorer);
@@ -102,7 +108,7 @@ export async function verifyA640LongRecord(report: unknown, rawBytes: Buffer, ar
     browser,
     adapter,
     hardware,
-    maxDelta: Math.max(0, ...differences),
+    maxDelta,
     sample: {
       requestSha256: expected.requestSha256,
       inputTokens: expected.inputTokens,

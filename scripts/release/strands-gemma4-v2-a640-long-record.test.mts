@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import test from 'node:test';
 import {a640LongIdentity} from './strands-gemma4-v2-a640-long-policy.mts';
 import {verifyA640LongRecord} from './strands-gemma4-v2-a640-long-record.mts';
+import {verifyA640OfflineBootstrap} from './strands-gemma4-v2-a640-bootstrap.mts';
 import {validateGemmaV2CpuReferences} from './strands-gemma4-v2-source-reference.mts';
 import type {ArchiveInfo} from './verify-release-evidence.ts';
 import {findGemmaV2ScorerPin} from '../../tests/browser/gemma-v2-raw-capture.mts';
@@ -46,6 +47,19 @@ test('synthetic 32K validates actual installed assets and rejects changed result
     await Promise.all(names.map(async (name) => [name, digest(await readFile(join(installedRoot, name)))]))
   );
   const scorer = await findGemmaV2ScorerPin(installedRoot, names);
+  const bootstrap = {
+    tokenizerServed: true,
+    tokenizerSha256: gemmaV2ArchiveTokenizerSha256,
+    served: {'dist/index.js': served['dist/index.js'], [scorer.path]: served[scorer.path]}
+  };
+  await assert.doesNotReject(verifyA640OfflineBootstrap(bootstrap, archive, scorer.path));
+  await assert.rejects(
+    verifyA640OfflineBootstrap(
+      {...bootstrap, served: {...bootstrap.served, [scorer.path]: 'f'.repeat(64)}},
+      archive,
+      scorer.path
+    )
+  );
   const raw = {
     schemaVersion: 1,
     modelId: response.model,

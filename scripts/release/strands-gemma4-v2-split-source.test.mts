@@ -224,6 +224,37 @@ test('combined Mapika and Gemma verifier changes leave the tested source intact'
   }
 });
 
+test('a640 CI registration permits only the exact reviewed workflow and typecheck config', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'a640-ci-source-'));
+  const git = (...args: string[]) =>
+    execFileSync('git', args, {cwd: root, stdio: ['ignore', 'pipe', 'pipe']})
+      .toString()
+      .trim();
+  const files = ['.github/workflows/a640-e2bv2-evidence.yml', 'scripts/release/tsconfig.a640-evidence.json'];
+  try {
+    git('init');
+    git('config', 'user.email', 'test@example.invalid');
+    git('config', 'user.name', 'test');
+    await writeFile(join(root, 'source.txt'), 'tested source');
+    git('add', '.');
+    git('commit', '-m', 'source');
+    const tested = git('rev-parse', 'HEAD');
+    for (const file of files) {
+      await mkdir(join(root, file.slice(0, file.lastIndexOf('/'))), {recursive: true});
+      await writeFile(join(root, file), await readFile(join(process.cwd(), file)));
+    }
+    git('add', '.');
+    git('commit', '-m', 'add exact CI');
+    assert.doesNotThrow(() => assertSplitVerifierSource(root, tested, git('rev-parse', 'HEAD')));
+    await writeFile(join(root, files[0]!), 'tampered CI');
+    git('add', '.');
+    git('commit', '-m', 'tamper CI');
+    assert.throws(() => assertSplitVerifierSource(root, tested, git('rev-parse', 'HEAD')), /a640 CI config differs/);
+  } finally {
+    await rm(root, {recursive: true, force: true});
+  }
+});
+
 test('both Python workflow changes must be the exact pinned SHA correction', async () => {
   const root = await mkdtemp(join(tmpdir(), 'python-pin-source-'));
   const git = (...args: string[]) =>

@@ -1,0 +1,42 @@
+name: a640 E2B evidence tests
+
+on:
+  push:
+    branches: [main]
+    tags: [v0.9.0]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.18.0
+          run_install: false
+      - name: Install workspace
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Test source-only E2B evidence guards
+        run: >-
+          node --import tsx --test
+          scripts/release/strands-gemma4-v2-a640-bootstrap.test.mts
+          scripts/release/strands-gemma4-v2-a640-persistent-evidence.test.mts
+          scripts/release/strands-gemma4-v2-a640-reference.test.mts
+          scripts/release/strands-gemma4-v2-a640-resources.test.mts
+          scripts/release/strands-gemma4-v2-a640-stage-binding.test.mts
+          scripts/release/strands-gemma4-v2-a640-transport.test.mts
+          scripts/release/strands-gemma4-v2-split-source.test.mts
+      - name: Typecheck E2B evidence guards
+        run: pnpm exec tsc --project scripts/release/tsconfig.a640-evidence.json

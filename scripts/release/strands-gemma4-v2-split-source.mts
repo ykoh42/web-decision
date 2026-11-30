@@ -19,10 +19,13 @@ const kananaEvidenceSha256 = 'c5716ae8ab34c7d06401f26ebe3df5241e9af6cd5f158dd230
 // Only release verification code and its tests may differ from the tested package source.
 const allowed = new Set([
   'scripts/release/strands-gemma4-v2-a640-long-policy.mts',
+  'scripts/release/strands-gemma4-v2-a640-bootstrap.mts',
+  'scripts/release/strands-gemma4-v2-a640-bootstrap.test.mts',
   'scripts/release/strands-gemma4-v2-a640-stage-binding.mts',
   'scripts/release/strands-gemma4-v2-a640-stage-binding.test.mts',
   'scripts/release/strands-gemma4-v2-a640-long-record.mts',
   'scripts/release/strands-gemma4-v2-a640-long-record.test.mts',
+  'scripts/release/strands-gemma4-v2-a640-reference.test.mts',
   'scripts/release/strands-gemma4-v2-a640-transport.mts',
   'scripts/release/strands-gemma4-v2-a640-transport.test.mts',
   'scripts/release/strands-gemma4-v2-a640-resources.mts',
@@ -51,6 +54,10 @@ const allowed = new Set([
 // These already-reviewed release-only changes must remain byte-identical to
 // the named a640 formal tree; they are not an allowance for package changes.
 const a640FormalCommit = 'a68bc080bc6123ef446ab36713f6fef55e002804';
+const a640AddedConfig = new Map([
+  ['.github/workflows/a640-e2bv2-evidence.yml', '78bd80182dd47dcf935504ec69d1bb8099454b6c740ad3aaf5df88eace6c822a'],
+  ['scripts/release/tsconfig.a640-evidence.json', 'f5abacde646f803c14523d3b4a9a081f6da09a688707e17b6a36dbe4f60d2c2c']
+]);
 const a640FormalFiles = new Set([
   '.github/RELEASING.md',
   'scripts/release/evidence/gemma4-v2-e4b/a6406d5ff6808dd5a0a4b0191d590b79c93d65697535c48f8e9507f9abdde559.json',
@@ -104,6 +111,7 @@ export function assertSplitVerifierSource(root: string, testedCommit: string, ve
       path === 'package.json' ||
         path === kananaEvidence ||
         allowed.has(path) ||
+        a640AddedConfig.has(path) ||
         a640FormalFiles.has(path) ||
         pythonWorkflows.includes(path),
       `Tested source differs outside release verification: ${path}`
@@ -112,6 +120,18 @@ export function assertSplitVerifierSource(root: string, testedCommit: string, ve
     const show = (commit: string) =>
       execFileSync('git', ['--no-optional-locks', '--no-replace-objects', 'show', `${commit}:${path}`], options);
     assert.deepEqual(show(verifierCommit), show(a640FormalCommit), `Formal release-only file differs: ${path}`);
+  }
+  for (const path of changes.filter((name) => a640AddedConfig.has(name))) {
+    const bytes = execFileSync(
+      'git',
+      ['--no-optional-locks', '--no-replace-objects', 'show', `${verifierCommit}:${path}`],
+      options
+    );
+    assert.equal(
+      createHash('sha256').update(bytes).digest('hex'),
+      a640AddedConfig.get(path),
+      `a640 CI config differs: ${path}`
+    );
   }
   if (changes.includes(kananaEvidence)) {
     const bytes = execFileSync(

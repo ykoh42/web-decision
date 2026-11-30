@@ -80,9 +80,10 @@ Chromium’s debugger observes unrounded values in the installed scorer. The pro
 
 The optional `--split-a640` path is prepared for two independently completed runs using the exact a640 archive and the same persistent Chromium profile. It requires a separate 32,768-token result and the declared 360-request, 1,066-question raw-FP32 cohort, plus an actual model-load public checkpoint range and static assets, a separately verified local checkpoint ledger, offline inference after restarting the browser, both process exit records, resource history, and independent native evidence. The local-seeded run is not a full remote checkpoint download. A 0.7 or 0.8 report or a partial a640 log cannot satisfy these requirements.
 
-The producer manifest allowlist is intentionally empty until the entire executable closure is independently reviewed. After the actual producer and both original runs have completed and been reviewed, a source-only follow-up can pin the reviewed manifest and run the original model-specific command with these additional settings:
+The producer manifest allowlist is intentionally empty until its enumerated source files and execution dependencies are independently reviewed. The manifest does not itself hash the local OS, Node, tsx, Playwright or Chromium binaries, which remain part of the trusted execution environment. After the actual producer and both original runs have completed and been reviewed, a source-only follow-up can pin the reviewed manifest and run the original model-specific command with these additional settings:
 
 ```sh
+GIT_OPTIONAL_LOCKS=0 \
 WEB_DECISION_SPLIT_TESTED_ROOT="$tested_source" \
 WEB_DECISION_SPLIT_PRODUCER_MANIFEST="$reviewed_producer_manifest" \
 WEB_DECISION_SPLIT_LOCAL_CHECKPOINT="$verified_local_checkpoint" \
@@ -92,6 +93,8 @@ node --import tsx scripts/release/strands-gemma4-v2-release-evidence.mts \
 ```
 
 The verifier also rereads and hashes the complete local checkpoint. It emits `releaseApproved: false`; tagging, CI and publication remain separate steps. Before those actual results exist, this path is not a release pass. A verified process receipt records an observed exit and bound files, but is not a cryptographic attestation of the producer session.
+
+The `a640-e2bv2-evidence` workflow runs the portable source-only negative and synthetic checks and a strict bundler-resolution TypeScript check. The additional `strands-gemma4-v2-a640-long-record.test.mts` check reads the locally installed exact a640 package and is run separately where that package exists; it is not represented as a GitHub-hosted binary test. No GPU or original model evidence is available to this workflow.
 
 ## Gemma split evidence for the reviewed 0.7.0 archive
 

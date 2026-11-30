@@ -8,6 +8,7 @@ import artifactLock from '../../packages/web-decision/src/catalog/artifacts.lock
 import {archiveIdentity, cleanSourceCommit, record} from './curated-gpu-evidence.mts';
 import {collectReleaseEvidenceInputs} from './verify-release-evidence.ts';
 import {verifyA640LongRecord, verifyOnlineShort} from './strands-gemma4-v2-a640-long-record.mts';
+import {verifyA640OfflineBootstrap} from './strands-gemma4-v2-a640-bootstrap.mts';
 import {a640LongIdentity} from './strands-gemma4-v2-a640-long-policy.mts';
 import {assertSplitVerifierSource} from './strands-gemma4-v2-split-source.mts';
 import {assertPersistentStageBindings} from './strands-gemma4-v2-a640-stage-binding.mts';
@@ -40,7 +41,8 @@ import {pinnedGemma4V2OfflineAssets} from '../../packages/web-decision/src/stran
 import {findGemmaV2ScorerPin} from '../../tests/browser/gemma-v2-raw-capture.mts';
 import {readGemmaV2PublicGoldenRequests} from '../../tests/browser/gemma-v2-public-evidence.mts';
 
-// Empty until the actual producer and its complete executable closure are independently reviewed.
+// Empty until the actual producer and its enumerated source files are independently reviewed.
+// The local OS, Node, tsx, Playwright and Chromium binaries remain trusted runtime dependencies.
 const reviewedProducerManifests: readonly string[] = [];
 const modelId = 'strands-decider-e2b-gemma4-v2-2611';
 const verifierRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -227,6 +229,12 @@ export async function verifyA640PersistentEvidence(args: {
   assert.deepEqual([metrics.selectedRows, metrics.questions], [360, 1066]);
   assertCohortMetrics(corpus.conformance, metrics);
   await assertGemmaV2RawCapture(corpus, archive, metrics.questions);
+  await verifyA640OfflineBootstrap(corpus.offlineBootstrap, archive, scorer.path);
+  const capture = record(corpus.rawCapture, 'Missing corpus raw capture');
+  const priorTransport = record(longData.transport, 'Missing original 32K asset responses');
+  assert.deepEqual(capture.served, priorTransport.served, 'Corpus cold-response attribution differs.');
+  assert.equal(capture.tokenizerSha256, priorTransport.tokenizerSha256);
+  assert.equal(capture.tokenizerServed, priorTransport.tokenizerServed);
   assertCohortOperational(corpus);
   assertMatchingGpu(corpus, long);
   const cases = record(corpus.cases, 'Missing corpus cases');
@@ -279,7 +287,11 @@ export async function verifyA640PersistentEvidence(args: {
       snapshot.files,
       'Original stage changed during verification.'
     );
-  assert.deepEqual(await regular(args.producerManifest), producer.bytes);
+  assert.deepEqual(
+    await producerManifest(args.producerManifest),
+    producer,
+    'Producer closure changed during verification.'
+  );
   assert.equal(cleanSourceCommit(args.source), a640LongIdentity.sourceCommit);
   assert.deepEqual(
     archiveIdentity(
