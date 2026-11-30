@@ -60,6 +60,31 @@ const config = {
   ordinalSmoothing: 0.1
 };
 
+test('matches the pinned upstream float32 temperature and probability behavior at ties', () => {
+  const e4b = {
+    temperatureByKind: {choice: 0.7748214534681725, noul: 0.5918812505034553, score: 0.8629556148274228},
+    ordinalSmoothing: 0.1
+  };
+  // The original CPU PyTorch log-softmax and exp produce exactly 0.5 for both choices.
+  const choice = finishStrandsGemma4Answer(
+    {type: 'choice', options: ['first', 'second']},
+    new Float32Array([0.009999999776482582, 0.010000000707805157]),
+    e4b
+  );
+  assert.equal(choice.type, 'choice');
+  if (choice.type !== 'choice') throw new Error('Expected choice answer.');
+  assert.equal(choice.choice, 'first');
+  assert.deepEqual(choice.probabilities, {first: 0.5, second: 0.5});
+  assert.deepEqual(
+    finishStrandsGemma4Answer(
+      {type: 'noul', options: ['false', 'true']},
+      new Float32Array([0, -5.2113518714904785]),
+      e4b
+    ),
+    {type: 'noul', noul: 0.0002}
+  );
+});
+
 test('preserves Python JSON numbers and ordered keys in Gemma v1 content', () => {
   const state = {
     values: [9007199254740993n, kananaFloat(2), kananaFloat(-0), kananaFloat(1e-7), kananaFloat(1e16)],
@@ -125,7 +150,7 @@ test('renders Strands state and typed questions with ordered option spans', () =
   );
 });
 
-test('renders structured numbers as Python does after parsing the JSON wire', () => {
+test('renders structured numbers with Python JSON number formatting', () => {
   const numbers = [1e-7, 1e-5, 1e-4, 1e16, -1e-7, 1e21, -0];
   const packed = packStrandsGemma4Request(
     tokenizer(),
@@ -135,16 +160,21 @@ test('renders structured numbers as Python does after parsing the JSON wire', ()
     }
   );
   const expected =
-    '[\n    1e-07,\n    1e-05,\n    0.0001,\n    10000000000000000,\n    -1e-07,\n    1e+21,\n    0\n  ]';
+    '[\n    1e-07,\n    1e-05,\n    0.0001,\n    10000000000000000,\n    -1e-07,\n    1e+21,\n    -0.0\n  ]';
   assert.ok(packed.rows[0]!.stateText.includes(`"numbers": ${expected}`));
   assert.ok(packed.rows[0]!.questionText.includes('1e-07'));
   assert.ok(packed.rows[0]!.questionText.includes('10000000000000000'));
-  for (const value of [NaN, Infinity, -Infinity]) {
-    assert.throws(
-      () => packStrandsGemma4Request(tokenizer(), {value}, {pick: {type: 'noul', instructions: 'Valid?'}}),
-      {code: 'INVALID_INPUT'}
-    );
-  }
+});
+
+test('renders structured non-finite inputs as the upstream Python model does', () => {
+  const packed = packPinnedStrandsGemma4V1Request(tokenizer(), {
+    state: {nan: NaN, inf: Infinity, negative: -Infinity, negativeZero: -0},
+    questions: {q: {type: 'noul', instructions: 'Check'}}
+  });
+  assert.equal(
+    packed.rows[0]!.stateText,
+    '<state>\n{\n  "nan": NaN,\n  "inf": Infinity,\n  "negative": -Infinity,\n  "negativeZero": -0.0\n}\n</state>\n'
+  );
 });
 
 test('accepts only pinned Strands content types for option descriptions', () => {
@@ -359,6 +389,21 @@ test('keeps choices above 255 options and bounds them by the tokenized context',
 });
 
 test('rejects malformed model logits and unsupported score shapes', () => {
+  assert.deepEqual(finishStrandsGemma4Answer({type: 'noul', options: ['false', 'true']}, [0, -Infinity], config), {
+    type: 'noul',
+    noul: 0
+  });
+  for (const logits of [
+    [0, Infinity],
+    [-Infinity, -Infinity]
+  ])
+    assert.throws(() => finishStrandsGemma4Answer({type: 'noul', options: ['false', 'true']}, logits, config));
+  assert.throws(() =>
+    finishStrandsGemma4Answer({type: 'noul', options: ['false', 'true']}, [0, 3.4028234663852886e38], {
+      ...config,
+      temperatureByKind: {...config.temperatureByKind, noul: 0.5918812505034553}
+    })
+  );
   assert.throws(() => finishStrandsGemma4Answer({type: 'choice', options: ['a', 'b']}, [0, Number.NaN], config), {
     code: 'INFERENCE_ERROR'
   });

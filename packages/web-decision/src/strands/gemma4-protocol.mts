@@ -181,9 +181,12 @@ function arrayValues(value: unknown, label: string): unknown[] {
   return values;
 }
 
-// The JSON wire decides whether Python parses a number as an int or a float.
+// Preserve JavaScript's negative zero and non-finite values when rendering as Python JSON.
 function pythonJsonNumber(value: number): string {
-  if (!Number.isFinite(value)) throw invalid('Content numbers must be finite.');
+  if (Number.isNaN(value)) return 'NaN';
+  if (value === Infinity) return 'Infinity';
+  if (value === -Infinity) return '-Infinity';
+  if (Object.is(value, -0)) return '-0.0';
   const wire = JSON.stringify(value) as string;
   if (!/[.e]/u.test(wire)) return wire;
   const magnitude = Math.abs(value);
@@ -562,13 +565,20 @@ function roundPython(value: number, places = 4): number {
 }
 
 function softmax(logits: readonly number[], temperature: number): number[] {
-  const scaled = logits.map((value) => value / temperature);
-  if (scaled.some((value) => !Number.isFinite(value))) throw invalidLogits();
+  // The upstream head and per-kind temperatures are float32. It computes
+  // log_softmax in float32 and then exponentiates the result in float32.
+  // JavaScript's exp/log and reduction can differ by a few ulps across backends.
+  const divisor = Math.max(Math.fround(temperature), Math.fround(1e-6));
+  const scaled = logits.map((value) => Math.fround(Math.fround(value) / divisor));
+  if (scaled.some((value) => !Number.isFinite(value) && value !== -Infinity)) throw invalidLogits();
   const maximum = Math.max(...scaled);
-  const exps = scaled.map((value) => Math.exp(value - maximum));
-  const total = exps.reduce((sum, value) => sum + value, 0);
+  if (maximum === -Infinity) throw invalidLogits();
+  const shifted = scaled.map((value) => Math.fround(value - maximum));
+  const exps = shifted.map((value) => Math.fround(Math.exp(value)));
+  const total = exps.reduce((sum, value) => Math.fround(sum + value), 0);
   if (!Number.isFinite(total) || total <= 0) throw invalidLogits();
-  return exps.map((value) => value / total);
+  const logTotal = Math.fround(Math.log(total));
+  return shifted.map((value) => Math.fround(Math.exp(Math.fround(value - logTotal))));
 }
 
 function confidence(probabilities: readonly number[]): number {
@@ -603,7 +613,7 @@ function validateLogits(logits: unknown, count: number): number[] {
   for (let index = 0; index < count; index++) {
     if (Array.isArray(logits) && !Object.hasOwn(logits, index)) throw invalidLogits();
     const value = (logits as ArrayLike<unknown>)[index];
-    if (!Number.isFinite(value)) throw invalidLogits();
+    if (!Number.isFinite(value) && value !== -Infinity) throw invalidLogits();
     values.push(value as number);
   }
   return values;

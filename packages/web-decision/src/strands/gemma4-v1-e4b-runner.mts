@@ -158,7 +158,11 @@ async function score(
       await device.sync();
       signal.throwIfAborted();
       const logits = output.toArray();
-      if (!(logits instanceof Float32Array) || logits.length !== options.length || !logits.every(Number.isFinite))
+      if (
+        !(logits instanceof Float32Array) ||
+        logits.length !== options.length ||
+        !logits.every((value) => Number.isFinite(value) || value === -Infinity)
+      )
         throw new Error('Invalid E4B pointer output.');
       return logits.slice();
     });

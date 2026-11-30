@@ -19,6 +19,7 @@ class Tensor {
     this.disposed++;
   }
   toArray() {
+    if (this.data instanceof Float32Array) return this.data;
     return new Float32Array(this.shape.reduce((a, b) => a * b, 1));
   }
 }
@@ -46,7 +47,7 @@ function rotary(name: string, args: Tensor[], make: Make, positions: number[][])
     }
   };
 }
-function setup(outerFailure?: Error) {
+function setup(outerFailure?: Error, headLogits?: Float32Array) {
   const scopes: Tensor[][] = [],
     positions: number[][] = [],
     rows: string[] = [],
@@ -97,7 +98,11 @@ function setup(outerFailure?: Error) {
         if (name.startsWith('attention')) return make([1, args[0]!.shape[2]!, 8, args[0]!.shape[3]!]);
         if (name.startsWith('tail')) return make([1, args[0]!.shape[1]!, 2560]);
         if (name === 'concat_main') return make([1, args[0]!.shape[1]! + args[1]!.shape[1]!, 2560]);
-        if (name === 'head_main') return make([1, args[1]!.shape[1]!]);
+        if (name === 'head_main') {
+          const result = make([1, args[1]!.shape[1]!]);
+          result.data = headLogits;
+          return result;
+        }
         throw Error(`Unexpected graph function ${name}`);
       };
     }
@@ -144,6 +149,17 @@ function setup(outerFailure?: Error) {
   };
   return {deps, positions, rows, entries, scopes, made};
 }
+
+test('runner preserves negative-infinite logits but rejects NaN and positive infinity', async () => {
+  for (const invalid of [-Infinity, Infinity, NaN]) {
+    const {deps} = setup(undefined, new Float32Array([0, invalid]));
+    const runner = createE4BV1OwnedRunner(deps as never);
+    const work = () =>
+      runner.run([11], [{ids: [21, 22], answerIndex: 1, optionIndices: [0, 1]}], new AbortController().signal);
+    if (invalid === -Infinity) assert.deepEqual(await work(), [new Float32Array([0, -Infinity])]);
+    else await assert.rejects(work(), /Invalid E4B pointer output/);
+  }
+});
 
 test('a failed outer prefix scope disposes all captured KV tensors and preserves the failure', async () => {
   const failure = new Error('device lost during scope cleanup');
