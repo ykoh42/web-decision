@@ -8,17 +8,10 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "allowImportingTsExtensions": true,
-    "types": [
-      "node"
-    ],
-    "lib": [
-      "ES2022",
-      "DOM"
-    ],
+    "types": ["node"],
+    "lib": ["ES2022", "DOM"],
     "paths": {
-      "web-decision": [
-        "../../packages/web-decision/src/curated/types.d.ts"
-      ]
+      "web-decision": ["../../packages/web-decision/src/curated/types.d.ts"]
     }
   },
   "files": [
@@ -27,6 +20,9 @@
     "gemma-v1-e4b-local-checkpoints.mts",
     "gemma-v1-e4b-local-checkpoints.test.mts",
     "gemma-v1-e4b-diagnostic.spec.ts",
+    "gemma-v1-e4b-persistent-seed.spec.ts",
+    "gemma-v1-e4b-persistent-resources.mts",
+    "gemma-v1-e4b-persistent-resources.test.mts",
     "gemma-v2-public-real-webgpu.spec.ts",
     "gemma-v2-raw-capture.test.mts",
     "curated-harness.spec.ts",
