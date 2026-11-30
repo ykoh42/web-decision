@@ -68,3 +68,33 @@ test(
     }
   }
 );
+
+test('the public E4B v1 ID validates options before fetching its bundled graph', {skip: !registerHooks}, async (t) => {
+  const base = new URL('http://localhost/gemma4-v1-e4b/');
+  const hooks = registerHooks!({
+    resolve(specifier, context, nextResolve) {
+      if (!specifier.includes('/assets/strands-gemma4-v1-e4b/') || !specifier.endsWith('?url&no-inline'))
+        return nextResolve(specifier, context);
+      const name = specifier.split('/').at(-1)!.split('?')[0]!;
+      const source = 'export default ' + JSON.stringify(new URL(name, base).href);
+      return {url: 'data:text/javascript,' + encodeURIComponent(source), shortCircuit: true};
+    }
+  });
+  try {
+    const {loadDecisionModel} = await import('../src/curated/index.ts');
+    const modelId = 'strands-decider-e4b-gemma4-v1-2610';
+    const fetch = t.mock.method(globalThis, 'fetch', async (_input: string | URL) => new Response(null, {status: 404}));
+    await assert.rejects(loadDecisionModel({modelId, offline: true, cache: false}), {code: 'INVALID_INPUT'});
+    assert.equal(fetch.mock.callCount(), 0);
+    await assert.rejects(loadDecisionModel({modelId, cache: false}), {
+      code: 'ASSET_LOAD_FAILED',
+      message: /HTTP 404/u
+    });
+    assert.deepEqual(
+      fetch.mock.calls.map(({arguments: [input]}) => String(input)),
+      [new URL('graph.wasm', base).href]
+    );
+  } finally {
+    hooks.deregister();
+  }
+});
