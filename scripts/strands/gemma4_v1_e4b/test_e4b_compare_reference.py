@@ -87,6 +87,9 @@ class Comparison(unittest.TestCase):
         self.assertEqual(result["questions"], 3)
         self.assertEqual(result["choiceChanges"], 1)
         self.assertAlmostEqual(result["maxProbabilityDifference"], 0.1)
+        self.assertAlmostEqual(result["medianProbabilityDifference"], 0.01)
+        self.assertAlmostEqual(result["p95ProbabilityDifference"], 0.1)
+        self.assertAlmostEqual(result["meanQuestionMaxProbabilityDifference"], 0.11 / 3)
         self.assertAlmostEqual(result["maxScoreDifference"], 0.2)
         self.assertAlmostEqual(result["maxConfidenceDifference"], 0.02)
 

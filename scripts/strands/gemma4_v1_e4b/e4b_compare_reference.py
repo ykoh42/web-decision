@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import math
+import statistics
 from pathlib import Path
 
 from e4b_full_reference import (
@@ -170,6 +171,7 @@ def summarize(actual, results):
     deltas = [
         delta for row in results for delta in row["probabilityDifferences"].values()
     ]
+    question_maxima = [max(row["probabilityDifferences"].values()) for row in results]
     return {
         "status": "measured-not-release-approved",
         "releaseApproved": False,
@@ -178,6 +180,10 @@ def summarize(actual, results):
         "choiceChanges": sum(row.get("choiceChanged", False) for row in results),
         "maxProbabilityDifference": max(deltas),
         "meanProbabilityDifference": sum(deltas) / len(deltas),
+        "medianProbabilityDifference": statistics.median(deltas),
+        "p95ProbabilityDifference": sorted(deltas)[math.ceil(len(deltas) * 0.95) - 1],
+        "meanQuestionMaxProbabilityDifference": sum(question_maxima)
+        / len(question_maxima),
         "maxScoreDifference": max(row.get("scoreDifference", 0) for row in results),
         "maxConfidenceDifference": max(
             row.get("confidenceDifference", 0) for row in results
