@@ -1,4 +1,6 @@
-# Private E2B v1 verification
+# Historical private E2B v1 verification
+
+E2B v1 is now in the public catalog. For current usage, see the [package README](../../../../packages/web-decision/README.md). The private build and verification commands below describe the [candidate source at `5569ecb`](https://github.com/ykoh42/web-decision/tree/5569ecb4b74cd029d4ca063040223f26ac527b0a); they do not build a private candidate from the current public catalog.
 
 Use Python 3.11.11, Torch 2.8.0, Transformers 5.22.2, PEFT 0.21.0, Strands Decider 13c0514 and TVM 0.27.0.post1. The original base revision is 3e22461f65e89153144f8adb70e3b8c2cc9845a7. The tokenizer, BF16 base, FP32 adapter and head are read from the exact original files. The adapter revision is d383ecf8534b13d49b3b567a1b66f88fca6d50ba. Set V1_BASE, V1_MODEL, TVM_SOURCE, EMSDK, PYTHON, and a fresh writable OUTPUT directory. Use the unchanged pinned TVM and Emscripten toolchains.
 
@@ -25,7 +27,7 @@ node --import tsx --test packages/web-decision/test/strands-gemma4-v1-private.te
 
 The CPU comparison uses a four-token diagnostic input and the original BF16 model with an FP32 pointer. The shared mode exercises two identical branches from a single causal prefix. The test validates the graph ABI and works from verified local ranges. It creates no checkpoint copies. The package builder rejects the CPU-WASM target.
 
-The browser bridge currently uses host transfers and serial layer reads. Actual WebGPU dispatch, runtime memory limits, long-context throughput, online loading and full browser offline restart still require exact-package device verification.
+At the candidate stage, the browser bridge used host transfers and serial layer reads. WebGPU dispatch, runtime memory limits, long-context throughput, online loading and full browser offline restart required separate exact-package device verification.
 
 The default 4,096-token serving window comes from the pinned source checkpoint configuration. The private package also accepts an explicit loader option such as `maxLength: 32768` for the separately documented Decision Index window. It preserves the requested length and the model's causal positions across bounded prefill chunks. K/V storage and attention still grow with the visible sequence. With a single K/V head, a full 131,072-token attention tile needs at most a 268,435,456-byte single allocation and binding, in addition to other concurrent allocations. A 32,768-token request is bounded by the 75,497,472-byte static projection. The run checks actual device limits before reading inference weights. The manifest records the original Gemma text position capacity. Full-context end-to-end inference, peak memory and performance require separate measurements on the device.
 

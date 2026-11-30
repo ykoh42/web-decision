@@ -1,6 +1,8 @@
-# Qwen3.5 TVM candidate
+# Historical Qwen3.5 TVM candidate
 
-The pending `strands-decider-2b-qwen3.5-v1-2610` model has a private npm archive for exact-package browser tests. Its assets are pinned to the Strands checkpoint, the Qwen base, and the reproduced text and vision WASM files.
+Qwen3.5 is now in the public catalog. For current usage, see the [package README](../../../packages/web-decision/README.md). The private candidate commands below describe the [pending source at `72726f8`](https://github.com/ykoh42/web-decision/tree/72726f8b13f2bdbc471e85e75ef57cce78866905); the candidate builder requires pending provenance and does not run against the current verified catalog.
+
+At that source revision, the pending `strands-decider-2b-qwen3.5-v1-2610` model had a private npm archive for exact-package browser tests. Its assets are pinned to the Strands checkpoint, the Qwen base, and the reproduced text and vision WASM files.
 
 ## Rebuild the graphs
 
@@ -22,7 +24,7 @@ cmp "$output/vision/qwen35-dynamic-vision.webgpu.wasm" \
 
 ## Test the exact install
 
-The builder packs and installs a private npm archive in an empty directory outside the checkout. The M4 Pro test covers source parity, text and image limits, and offline cache reuse.
+The historical builder packed and installed a private npm archive in an empty directory outside the checkout. Its M4 Pro test was designed to cover source parity, text and image limits, and offline cache reuse.
 
 ```sh
 candidate=$(mktemp -d)
