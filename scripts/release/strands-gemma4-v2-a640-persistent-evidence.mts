@@ -41,9 +41,11 @@ import {pinnedGemma4V2OfflineAssets} from '../../packages/web-decision/src/stran
 import {findGemmaV2ScorerPin} from '../../tests/browser/gemma-v2-raw-capture.mts';
 import {readGemmaV2PublicGoldenRequests} from '../../tests/browser/gemma-v2-public-evidence.mts';
 
-// Empty until the actual producer and its enumerated source files are independently reviewed.
+// Only include independently reviewed producer manifests.
 // The local OS, Node, tsx, Playwright and Chromium binaries remain trusted runtime dependencies.
-const reviewedProducerManifests: readonly string[] = [];
+const reviewedProducerManifests: readonly string[] = [
+  'bf0d4d2bf073d7d24c9b4e9a70955a6f2571c5fe81dac9e926b095d91daf7046'
+];
 const modelId = 'strands-decider-e2b-gemma4-v2-2611';
 const verifierRoot = fileURLToPath(new URL('../../', import.meta.url));
 const longTitle = 'a640 persistent Chromium captures the pinned 32768-token reference';
