@@ -299,7 +299,6 @@ function calculateOutputForQuery(
   scores: Float32Array,
   sequenceLength: number,
   head: number,
-  queryIndex: number,
   softmax: SoftmaxState
 ): Float32Array {
   const output = new Float32Array(DIMENSION);
@@ -333,7 +332,7 @@ function calculateExpected(inputs: AttentionInputs, sequenceLength: number): Flo
     for (let queryIndex = 0; queryIndex < sequenceLength; queryIndex += 1) {
       const scores = calculateScores(inputs, sequenceLength, head, queryIndex);
       const softmax = calculateSoftmax(scores, sequenceLength);
-      const output = calculateOutputForQuery(inputs, scores, sequenceLength, head, queryIndex, softmax);
+      const output = calculateOutputForQuery(inputs, scores, sequenceLength, head, softmax);
       const outputBase = (head * sequenceLength + queryIndex) * DIMENSION;
       for (let feature = 0; feature < DIMENSION; feature += 1) {
         expected[outputBase + feature] = output[feature]!;

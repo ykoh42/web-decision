@@ -322,7 +322,7 @@ function validateTypedReferenceRun(
   for (const [name, question] of questionEntries) {
     const answer = run.answers[name];
     assert.ok(answer, `${description} reference answer ${name} is missing.`);
-    const expectedOptions = optionsForQuestion(name, question);
+    const expectedOptions = optionsForQuestion(question);
     assert.deepEqual(answer.options, expectedOptions, `${description} reference options mismatch for ${name}.`);
     assert.equal(answer.optionIndices.length, expectedOptions.length);
     assert.ok(
@@ -332,7 +332,7 @@ function validateTypedReferenceRun(
   }
 }
 
-function optionsForQuestion(name: string, question: KevSystemOneQuestion): readonly string[] {
+function optionsForQuestion(question: KevSystemOneQuestion): readonly string[] {
   if (question.type === 'choice') return Object.keys(question.criteria);
   if (question.type === 'noul') return ['false', 'true'];
   return question.criteria.map((_, index) => String(index));
