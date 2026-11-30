@@ -171,6 +171,32 @@ test('requires version and unpatched source evidence from each conversion format
   const {extractTvmPin} = await import('./tvm-provenance-pin.mjs');
   const revision = '7b5acb32bd271342a24130f4ef439ff6c2e52c6c';
   const expected = {tvmVersion: '0.27.0.post1', tvmSourceRevision: revision};
+  const e4bV1 = {tvm: {version: expected.tvmVersion, revision, sourceChanges: []}};
+  assert.deepEqual(await extractTvmPin('strands-decider-e4b-gemma4-v1-2610', e4bV1, async () => ({})), expected);
+  await assert.rejects(
+    extractTvmPin(
+      'strands-decider-e4b-gemma4-v1-2610',
+      {tvm: {...e4bV1.tvm, sourceChanges: ['patched']}},
+      async () => ({})
+    ),
+    /changes are not empty/u
+  );
+  await assert.rejects(
+    extractTvmPin('strands-decider-e4b-gemma4-v1-2610', {tvm: {...e4bV1.tvm, version: undefined}}, async () => ({})),
+    /version/u
+  );
+  await assert.rejects(
+    extractTvmPin('strands-decider-e4b-gemma4-v1-2610', {tvm: {...e4bV1.tvm, revision: undefined}}, async () => ({})),
+    /revision/u
+  );
+  await assert.rejects(
+    extractTvmPin(
+      'strands-decider-e4b-gemma4-v1-2610',
+      {tvm: {...e4bV1.tvm, sourceChanges: undefined}},
+      async () => ({})
+    ),
+    /changes are not empty/u
+  );
   const report = {
     tvmVersion: expected.tvmVersion,
     buildEnvironment: {

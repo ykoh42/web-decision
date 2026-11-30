@@ -59,6 +59,7 @@ export async function extractTvmPin(
 ): Promise<Toolchain> {
   switch (modelId) {
     case 'kanana-2-v-decide-3b-2611':
+    case 'strands-decider-e4b-gemma4-v1-2610':
       return nestedTvm(data, 'tvm');
     case 'mapika-decider-2b-v12':
     case 'strands-decider-2b-qwen3.5-v1-2610':
