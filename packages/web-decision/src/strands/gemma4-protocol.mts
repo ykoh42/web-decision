@@ -1,3 +1,4 @@
+import {readKananaFloat} from '../kanana/json-float.ts';
 import {WebDecisionError} from '../kev.js';
 
 export const STRANDS_GEMMA4_MAX_LENGTH = 4096;
@@ -193,6 +194,19 @@ function pythonJsonNumber(value: number): string {
   return wire;
 }
 
+function pythonJsonFloat(value: number): string {
+  if (Object.is(value, -0)) return '-0.0';
+  if (value === 0) return '0.0';
+  const magnitude = Math.abs(value);
+  if (magnitude < 1e-4 || magnitude >= 1e16) {
+    const [mantissa, exponent] = value.toExponential().split('e') as [string, string];
+    const power = Number(exponent);
+    return `${mantissa}e${power < 0 ? '-' : '+'}${String(Math.abs(power)).padStart(2, '0')}`;
+  }
+  const wire = JSON.stringify(value) as string;
+  return wire.includes('.') ? wire : `${wire}.0`;
+}
+
 function renderJson(value: unknown, depth = 0, ancestors: Set<object> = new Set()): string {
   if (value === null || typeof value === 'boolean') return String(value);
   if (typeof value === 'string') {
@@ -202,6 +216,9 @@ function renderJson(value: unknown, depth = 0, ancestors: Set<object> = new Set(
   if (typeof value === 'number') {
     return pythonJsonNumber(value);
   }
+  if (typeof value === 'bigint') return value.toString();
+  const float = readKananaFloat(value);
+  if (float !== undefined) return pythonJsonFloat(float);
   if (!value || typeof value !== 'object') throw invalid('Content must be JSON data.');
   if (ancestors.has(value)) throw invalid('Content cannot contain a cycle.');
 
@@ -215,7 +232,7 @@ function renderJson(value: unknown, depth = 0, ancestors: Set<object> = new Set(
       ? `[\n${values.map((item) => `${indent}${renderJson(item, depth + 1, ancestors)}`).join(',\n')}\n${closing}]`
       : '[]';
   } else {
-    const entries = objectEntries(value, 'Content objects');
+    const entries = objectEntries(value, 'Content objects', true);
     rendered = entries.length
       ? `{\n${entries
           .map(([key, item]) => {

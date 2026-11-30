@@ -1,17 +1,21 @@
-import type {CommonLoadOptions, ModelDescription, ModelId} from './public-types.js';
+import type {CommonLoadOptions, KananaFloat, ModelDescription, ModelId} from './public-types.js';
 
 export type StrandsGemma4V1ModelId = Extract<ModelId, 'strands-decider-e2b-gemma4-v1-2610'>;
 export type StrandsGemma4V1JsonValue =
   | string
   | number
+  | bigint
+  | KananaFloat
   | boolean
   | null
   | readonly StrandsGemma4V1JsonValue[]
-  | {readonly [key: string]: StrandsGemma4V1JsonValue};
+  | {readonly [key: string]: StrandsGemma4V1JsonValue}
+  | ReadonlyMap<string, StrandsGemma4V1JsonValue>;
 export type StrandsGemma4V1Content =
   | string
   | readonly StrandsGemma4V1JsonValue[]
-  | {readonly [key: string]: StrandsGemma4V1JsonValue};
+  | {readonly [key: string]: StrandsGemma4V1JsonValue}
+  | ReadonlyMap<string, StrandsGemma4V1JsonValue>;
 type Dict<T> = Readonly<Record<string, T>> | ReadonlyMap<string, T>;
 export type StrandsGemma4V1Question =
   | {
