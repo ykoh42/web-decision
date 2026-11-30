@@ -11,9 +11,11 @@ import type {ArchiveInfo} from './verify-release-evidence.ts';
 import {findGemmaV2ScorerPin} from '../../tests/browser/gemma-v2-raw-capture.mts';
 import {gemmaV2ArchiveTokenizerSha256} from '../../tests/browser/gemma-v2-exact-archive-page.mts';
 
+// Set WEB_DECISION_A640_INSTALLED_PACKAGE to the exact installed 0.9.0 package.
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 test('synthetic 32K validates actual installed assets and rejects changed result and delivered bytes', async () => {
-  const installedRoot = '/private/tmp/e4b-two-pass-candidate.0heXqXp8/consumer/node_modules/web-decision';
+  const installedRoot = process.env.WEB_DECISION_A640_INSTALLED_PACKAGE;
+  assert.ok(installedRoot, 'Set WEB_DECISION_A640_INSTALLED_PACKAGE to the exact 0.9.0 installed package.');
   const names = [
     'dist/index.js',
     'dist/strands-gemma4-v2-BOYKNbqD.js',

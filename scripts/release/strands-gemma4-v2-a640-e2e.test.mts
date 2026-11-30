@@ -21,6 +21,7 @@ import {gemmaV2ArchiveTokenizerSha256} from '../../tests/browser/gemma-v2-exact-
 import artifactLock from '../../packages/web-decision/src/catalog/artifacts.lock.json' with {type: 'json'};
 import type {ArchiveInfo} from './verify-release-evidence.ts';
 
+// Set WEB_DECISION_A640_INSTALLED_PACKAGE and WEB_DECISION_A640_GOLDEN to the exact historical inputs.
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const json = (value: unknown) => Buffer.from(JSON.stringify(value));
 const modelId = 'strands-decider-e2b-gemma4-v2-2611';
@@ -146,7 +147,8 @@ function stage(
 }
 
 async function fixture() {
-  const installedRoot = '/private/tmp/e4b-two-pass-candidate.0heXqXp8/consumer/node_modules/web-decision';
+  const installedRoot = process.env.WEB_DECISION_A640_INSTALLED_PACKAGE;
+  assert.ok(installedRoot, 'Set WEB_DECISION_A640_INSTALLED_PACKAGE to the exact 0.9.0 installed package.');
   const names = [
     'dist/index.js',
     'dist/strands-gemma4-v2-BOYKNbqD.js',
@@ -168,10 +170,12 @@ async function fixture() {
     entryPathSha256: '',
     archiveFiles: names
   };
+  const goldenPath = process.env.WEB_DECISION_A640_GOLDEN;
+  assert.ok(goldenPath, 'Set WEB_DECISION_A640_GOLDEN to the pinned upstream golden JSONL.');
   const [cpu, subset, golden] = await Promise.all([
     readFile('tests/fixtures/strands-gemma4-v2-upstream-cpu-reference.json'),
     readFile('tests/fixtures/strands-gemma4-v2-official-subset.json'),
-    readFile('/private/tmp/a640-e2bv2-formal-worker-receipt.gvdqrsfa/golden_vectors.jsonl')
+    readFile(goldenPath)
   ]);
   const refs = validateGemmaV2CpuReferences(cpu);
   const scorer = await findGemmaV2ScorerPin(installedRoot, names);
